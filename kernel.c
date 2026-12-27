@@ -1638,17 +1638,14 @@ void pong() {
             if (ball_x < 170) {
                 ball_x = swin_x + 10;
                 ball_dx = -ball_dx;
-                no_sound();
             }
             if (ball_x > 1090) {
                 ball_x = 1090;
                 ball_dx = -ball_dx;
-                no_sound();
             }
             if (ball_y < swin_y + 30) {
                 ball_y = swin_y + 30;
                 ball_dy = -ball_dy;
-                no_sound();
             }
             if (ball_y + ball_size >= pad_y && ball_y <= pad_y + pad_h) {
                 if (ball_x + ball_size >= pad_x && ball_x <= pad_x + pad_w) {
@@ -1665,11 +1662,12 @@ void pong() {
                     print_string("Pong game - score:", 167, 182, 0xFFFF);
                     print_string(str_score, 281, 183, 0x0000);
                     print_string(str_score, 280, 182, 0xFFFF);
-                    if (collisions == 5) {
+                    if (collisions >= 5) {
                         collisions = 0;
                         ball_dx -= 1;
                         ball_dy -= 1;
                     }
+                    draw_pong_pad(pad_x, pad_y, 0);
                 }
             }
             if (ball_y > pad_y) {
