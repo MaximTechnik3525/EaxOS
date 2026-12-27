@@ -2076,7 +2076,10 @@ int parse_number(char** stream) {
 }
 int user_x = 0;
 int user_y = 0;
+int user_z = 0;
 int was_screen = 0;
+unsigned short script_col = 0x0000;
+char script_key = 0;
 int load_elf(char* file_buffer) {
     serial_print("\nLoading ELF...\n");
     Elf32_Ehdr* ehdr = (Elf32_Ehdr*)file_buffer;
@@ -2118,9 +2121,11 @@ int load_elf(char* file_buffer) {
     return 1;
 }
 void execute_commands(char* str) {
-    user_x = 0; user_y = 0; was_screen = 0;
+    user_x = 0; user_y = 0; user_z = 0; was_screen = 0;
     int i = 0;
     int loops = 1;
+    script_col = 0x0000;
+    script_key = 0;
     if (str_in(str, "for#0"))   { loops = 0; }
     if (str_in(str, "for#5"))   { loops = 5; }
     if (str_in(str, "for#25"))  { loops = 25; }
@@ -2128,6 +2133,7 @@ void execute_commands(char* str) {
     if (str_in(str, "for#75"))  { loops = 75; }
     if (str_in(str, "for#100")) { loops = 100; }
     if (str_in(str, "for#150")) { loops = 150; }
+    if (str_in(str, "for#inf")) { loops = 1000000000; }
     for (int loop = 0; loop < loops; loop++) {
         i = 0;
     while (str[i] != '\0') {
@@ -2136,6 +2142,108 @@ void execute_commands(char* str) {
             int get_x = parse_number(&arg_ptr);
             if (get_x >= 0 && get_x < x_render) {
                 user_x = get_x;
+            }
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == 'c' && str[i+1] == 'o' && str[i+2] == 'l' && str[i+3] == '#') {
+            char* arg_ptr = &str[i+4];
+            int r = parse_number(&arg_ptr);
+            int g = parse_number(&arg_ptr);
+            int b = parse_number(&arg_ptr);
+            script_col = rgb565(r, g, b);
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == 'v' && str[i+1] == 'c' && str[i+2] == 'o' && str[i+3] == 'l') {
+            char* arg_ptr = &str[i+4];
+            int r = user_x;
+            int g = user_y;
+            int b = user_z;
+            script_col = rgb565(r, g, b);
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == 'r' && str[i+1] == 'e' && str[i+2] == 'c' && str[i+3] == 't' && str[i+4] == '#') {
+            char* arg_ptr = &str[i+5];
+            int x_pos = parse_number(&arg_ptr);
+            int y_pos = parse_number(&arg_ptr);
+            int rw = parse_number(&arg_ptr);
+            int rh = parse_number(&arg_ptr);
+            for (int y = y_pos; y < (y_pos + rh) && y < y_render; y++) {
+                for (int x = x_pos; x < (x_pos + rw) && x < x_render; x++) {
+                    if (x >= 0 && y >= 0) {
+                        gfx_memory[y * x_render + x] = script_col;
+                    }
+                }
+            }
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == 'c' && str[i+1] == 'r' && str[i+2] == 'e' && str[i+3] == 'c' && str[i+4] == 't' && str[i+5] == '#' && str[i+6] == 'x' && str[i+7] == '#' && str[i+8] == 'y' && str[i+9] == '#') {
+            char* arg_ptr = &str[i+10];
+            int rw = parse_number(&arg_ptr);
+            int rh = parse_number(&arg_ptr);
+            for (int y = user_y; y < (user_y + rh) && y < y_render; y++) {
+                for (int x = user_x; x < (user_x + rw) && x < x_render; x++) {
+                    if (x >= 0 && y >= 0) {
+                        gfx_memory[y * x_render + x] = script_col;
+                    }
+                }
+            }
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == 'o' && str[i+1] == 'u' && str[i+2] == 't' && str[i+3] == 't' && str[i+4] == '#') {
+            char* arg_ptr = &str[i+5];
+            char text_buf[256] = {0};
+            int k = 0;
+            while (*arg_ptr != '#' && *arg_ptr != '\0' && k < 255) {
+                text_buf[k++] = *arg_ptr++;
+            }
+            text_buf[k] = '\0';
+            if (*arg_ptr == '#') {
+                arg_ptr++;
+            }
+            int text_x = parse_number(&arg_ptr);
+            int text_y = parse_number(&arg_ptr);
+            int start_x = text_x;
+            for (int c = 0; text_buf[c] != '\0'; c++) {
+                if (text_buf[c] == '\n') {
+                    text_x = start_x;
+                    text_y += 15;
+                }
+                else if (text_x >= 0 && text_y >= 0 && text_x < x_render - 8 && text_y < y_render - 8) {
+                    draw_char(text_buf[c], text_x, text_y, script_col);
+                    text_x += 6;
+                }
+            }
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == '+' && str[i+1] == 'z' && str[i+2] == '#') {
+            char* arg_ptr = &str[i+3];
+            int get_z = parse_number(&arg_ptr);
+            if (get_z >= 0) {
+                user_z += get_z;
+            }
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == '-' && str[i+1] == 'z' && str[i+2] == '#') {
+            char* arg_ptr = &str[i+3];
+            int get_z = parse_number(&arg_ptr);
+            if (user_z >= 0 && (user_z - get_z) >= 0) {
+                user_z -= get_z;
+            }
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == 's' && str[i+1] == 'e' && str[i+2] == 't' && str[i+3] == 'z' && str[i+4] == '#') {
+            char* arg_ptr = &str[i+5];
+            int get_z = parse_number(&arg_ptr);
+            if (get_z >= 0) {
+                user_z = get_z;
             }
             i = (int)(arg_ptr - str);
             continue;
@@ -2210,46 +2318,6 @@ void execute_commands(char* str) {
         else if (str[i] == 's' && str[i+1] == 'c' && str[i+2] == 'o' && str[i+3] == 'i' && str[i+4] == 'n') {
             i += 5;
             play_sound(988); sleep(80); play_sound(1318); sleep(220); no_sound();
-            continue;
-        }
-        else if (str[i] == 's' && str[i+1] == 'q' && str[i+2] == '#') {
-            char* arg_ptr = &str[i+3];
-            int custom_x = parse_number(&arg_ptr);
-            int custom_y = parse_number(&arg_ptr);
-            int custom_w = parse_number(&arg_ptr);
-            int custom_h = parse_number(&arg_ptr);
-            if (custom_x < 0 || custom_x > 960) custom_x = 0;
-            if (custom_y < 0 || custom_y > 728) custom_y = 0;
-            for (int y = custom_y; y < custom_y + custom_h; y++) {
-                for (int x = custom_x; x < custom_x + custom_w; x++) {
-                    if (custom_h + y < y_render) {
-                        gfx_memory[y * x_render + x] = 0x0000;
-                    }
-                }
-            }
-            i = (int)(arg_ptr - str);
-            continue;
-        }
-        else if (str[i] == 'c' && str[i+1] == 's' && str[i+2] == 'q' && str[i+3] == '#' && str[i+4] == 'x' && str[i+5] == '#' && str[i+6] == 'y') {
-            i += 7;
-            for (int y = 0; y < 40; y++) {
-                for (int x = 0; x < 40; x++) {
-                    int screen_x = user_x + x;
-                    int screen_y = user_y + y;
-                    gfx_memory[screen_y * x_render + screen_x] = 0x0000;
-                }
-            }
-        }
-        else if (str[i] == 'o' && str[i+1] == 'u' && str[i+2] == 't' && str[i+3] == 't' && str[i+4] == '#') {
-            char* arg_ptr = &str[i + 5];
-            int text_x = win2_x + 10;
-            int text_y = win2_y + 23;
-            while (*arg_ptr != ' ' && *arg_ptr != '\0' && *arg_ptr != '\n' && *arg_ptr != '\r') {
-                draw_char(*arg_ptr, text_x, text_y, 0x0000);
-                text_x += 6;
-                arg_ptr++;
-            }
-            i = (int)(arg_ptr - str);
             continue;
         }
         else if (str[i] == 'c' && str[i+1] == 's' && str[i+2] == '3') {
