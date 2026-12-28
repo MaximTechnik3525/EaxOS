@@ -548,8 +548,8 @@ int collisions = 0;
 int drag = 2;
 int textid = 0;
 int textid2 = 0;
-char ftext2[15] = {0};
-char ftext[1000] = {0};
+char ftext2[12] = {0};
+char ftext[512] = {0};
 int tail = 0;
 int sectors = 5000;
 int createdFiles = 0;
@@ -576,7 +576,6 @@ int notepad_opened = 0;
 int explorer_opened = 0;
 int pong_opened = 0;
 int power_opened = 0;
-int pass_opened = 0;
 int panel_opened = 0;
 int open1 = 0;
 int open2 = 0;
@@ -590,7 +589,6 @@ char ram[32];
 char fs_msg[32];
 char file_output[700];
 int glitch = 0;
-int glitch_timer = 0;
 int glitch_speed = 12345; 
 int is_moving = 0;
 void get_cpu(char* buffer);
@@ -613,7 +611,6 @@ int star_z[120];
 int stars_inited = 0;
 void os_start(unsigned long multiboot_info_address, unsigned long magic);
 void update_starfield();
-int was_scan = 0;
 int scan_opened = 0;
 int so_screen = 1;
 int was_so_d = 0;
@@ -1083,7 +1080,6 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         pong_opened = 0;
                         notepad_opened = 0;
                         info_opened = 0;
-                        pass_opened = 0;
                         open1 = 0;
                         open2 = 0;
                         open3 = 0;
@@ -1091,9 +1087,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         was_ee = 0;
                         synth_opened = 0;
                         scan_opened = 0;
-                        was_scan = 0;
                         draw_window();
-                        //play_sound(150); sleep(70); no_sound(); sleep(50); play_sound(100); sleep (70); no_sound();
                     }
                     if (ascii_char == '=' && panel_opened == 1 && shift == 1 && is_moving == 0 && theme < 25) {
                         theme++;
@@ -2224,7 +2218,6 @@ int user_y = 0;
 int user_z = 0;
 int was_screen = 0;
 unsigned short script_col = 0x0000;
-char script_key = 0;
 int load_elf(char* file_buffer) {
     serial_print("\nLoading ELF...\n");
     Elf32_Ehdr* ehdr = (Elf32_Ehdr*)file_buffer;
@@ -2266,11 +2259,10 @@ int load_elf(char* file_buffer) {
     return 1;
 }
 void execute_commands(char* str) {
-    user_x = 0; user_y = 0; user_z = 0; was_screen = 0;
+    user_x = 0; user_y = 0; user_z = 0;
     int i = 0;
     int loops = 1;
     script_col = 0x0000;
-    script_key = 0;
     if (str_in(str, "for#0"))   { loops = 0; }
     if (str_in(str, "for#5"))   { loops = 5; }
     if (str_in(str, "for#25"))  { loops = 25; }
@@ -2883,7 +2875,7 @@ void render_win() {
             str_shadow("3D Engine: [W/S]-Zoom camera.", win2_x + 28, win2_y + 364, 0xFFFF);
             str_shadow("Synthesizer: [1-0]-Play notes (hold to sustain), [A, S, D, F, G, H]-Sound FX.", win2_x + 28, win2_y + 386, 0xFFFF);
             str_shadow("Calculator: [0-9]-Digits, [+, -, *, /]-Operators, [Enter]-Solve, [C]-Clear.", win2_x + 28, win2_y + 408, 0xFFFF);
-            str_shadow("EaxOS 4.3 | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
+            str_shadow("EaxOS | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (info_opened == 1) {
 			glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
@@ -2936,7 +2928,7 @@ void render_win() {
 			str_shadow("sec", win2_x + 238, win2_y + 174, 0xFFFF);
 			str_shadow("PCI devices", win2_x + 28, win2_y + 224, 0xFFFF);
 			pci_scan(win2_x + 28, win2_y + 250);
-            str_shadow("EaxOS 4.3 | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
+            str_shadow("EaxOS | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (notepad_opened == 1) {
 			for (int y = win2_y; y < end_y; y++) {
@@ -3010,7 +3002,7 @@ void render_win() {
 			str_shadow("Press 1 to off pc.", win2_x + 28, win2_y + 54, 0xFFFF);
 			str_shadow("Press 2 to reboot pc.", win2_x + 28, win2_y + 74, 0xFFFF);
 			str_shadow("This will delete all unsaved data!", win2_x + 28, win2_y + 94, 0x9000);
-            str_shadow("EaxOS 4.3 | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
+            str_shadow("EaxOS | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (panel_opened == 1) {
 			char theme_id[10];
@@ -3056,30 +3048,30 @@ void render_win() {
 			str_shadow(sd_str, win2_x + 250, win2_y + 336, 0x07FF);
 			str_shadow("ms", win2_x + 268, win2_y + 336, 0xFF9E);
 			str_shadow("ELF Executable Demo: Press Shift + [M] to launch demo.elf", win2_x + 28, win2_y + 368, 0xFF9E);
-			str_shadow("EaxOS 4.3 | All theme changes are saved automatically | [ESC] - Close", win2_x + 10, win2_y + 482, 0xFFFF);
+			str_shadow("EaxOS | All theme changes are saved automatically | [ESC] - Close", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (open1 == 1) { // text document open
             glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
 			str_shadow("Text file", win2_x + 7, win2_y + 5, 0xFFFF);
 			print_string(file_output, win2_x + 10, win2_y + 23, text_col);
-            str_shadow("EaxOS 4.3 | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
+            str_shadow("EaxOS | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (open2 == 1) { // file preview
             glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
 			str_shadow("Text file preview", win2_x + 7, win2_y + 5, 0xFFFF);
 			print_string(ftext, win2_x + 10, win2_y + 23, text_col);
-            str_shadow("EaxOS 4.3 | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
+            str_shadow("EaxOS | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (open3 == 1) { // empty file
             glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
 			str_shadow("No file", win2_x + 7, win2_y + 5, 0xFFFF);
 			print_string("File not found or empty!", win2_x + 10, win2_y + 23, 0x0000);
-            str_shadow("EaxOS 4.3 | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
+            str_shadow("EaxOS | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (app_opened == 1) { //application
             glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
 			str_shadow("Application", win2_x + 7, win2_y + 5, 0xFFFF);
-            str_shadow("EaxOS 4.3 | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
+            str_shadow("EaxOS | Press [ESC] to close window.", win2_x + 10, win2_y + 482, 0xFFFF);
 		}
 		else if (synth_opened == 1) {
 			print_string("Synthesizer", win2_x + 8, win2_y + 6, 0x0000);
@@ -3760,7 +3752,6 @@ int tx_cur = 0;
 unsigned short rx_offset = 0;
 int net_found = 0;
 void net_app();
-unsigned short htons(unsigned short v) { return (v << 8) | (v >> 8); }
 unsigned short net_checksum(void* vdata, int length) {
     unsigned char* data = (unsigned char*)vdata;
     unsigned int acc = 0;
@@ -3921,7 +3912,7 @@ void net_app() {
     glass_card(win2_x + 16, win2_y + 114, end_x - 16, win2_x + 462);
     str_shadow("Ping console", win2_x + 28, win2_y + 120, 0xFFFF);
     glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
-    str_shadow("EaxOS 4.3 | Press [ESC] to close this window.", win2_x + 10, win2_y + 482, 0xFFFF);
+    str_shadow("EaxOS | Press [ESC] to close this window.", win2_x + 10, win2_y + 482, 0xFFFF);
     if (net_found == 0) {
         str_shadow("RTL8139 Network card not found! Check your PC or emulator!", win2_x + 28, win2_y + 54, 0xFFFF);
     }
@@ -3971,9 +3962,6 @@ void net_app() {
             str_shadow("| seq=", win2_x + 286, line_y, 0x07E0);
             str_shadow(seq_s, win2_x + 324, line_y, 0x07E0);
             line_y += 16;
-            if (line_y > win2_y + 475) {
-                line_y = win2_y + 75;
-            }
             update_screen();
         }
         unsigned char status = inb(0x64);
@@ -4099,7 +4087,6 @@ void disk_scanner() {
                         no_sound();
                         drag = 0;
                         scan_opened = 0;
-                        was_scan = 0;
                         draw_window();
                         return;
                     }
@@ -4166,7 +4153,6 @@ void disk_scanner() {
         str_shadow(slow_str, win2_x + 249, res_y + 40, 0xFFE0);
         str_shadow("Bad sectors:", win2_x + 305, res_y + 40, 0xFFFF);
         str_shadow(bad_str, win2_x + 383, res_y + 40, 0xF800);
-        was_scan = 1;
         update_screen();
     }
 }
@@ -5182,24 +5168,24 @@ void draw_menu() {
     draw_calcbtn(25, 632);
     draw_kbtn(25, 652);
     if (theme == 3) {
-        print_string("EaxOS 4.3 Abrikos", 114, 341, 0x0000);
-        print_string("EaxOS 4.3 Abrikos", 113, 340, 0xFFFF);
+        print_string("EaxOS 4.4 Abrikos", 114, 341, 0x0000);
+        print_string("EaxOS 4.4 Abrikos", 113, 340, 0xFFFF);
     }
     else if (theme == 4) {
-        print_string("EaxOS 4.3 Tora", 124, 341, 0x0000);
-        print_string("EaxOS 4.3 Tora", 123, 340, 0xFFFF);
+        print_string("EaxOS 4.4 Tora", 124, 341, 0x0000);
+        print_string("EaxOS 4.4 Tora", 123, 340, 0xFFFF);
     }
     else if (theme == 21) {
-        print_string("EaxOS 4.3 DOOM: Rip & Tear!", 91, 341, 0x0000);
-        print_string("EaxOS 4.3 DOOM: Rip & Tear!", 90, 340, 0xFFFF);
+        print_string("EaxOS 4.4 DOOM: Rip & Tear!", 91, 341, 0x0000);
+        print_string("EaxOS 4.4 DOOM: Rip & Tear!", 90, 340, 0xFFFF);
     }
     else if (theme == 22) {
-        print_string("EaxOS 4.3 Matrix", 119, 341, 0x0000);
-        print_string("EaxOS 4.3 Matrix", 118, 340, 0xFFFF);
+        print_string("EaxOS 4.4 Matrix", 119, 341, 0x0000);
+        print_string("EaxOS 4.4 Matrix", 118, 340, 0xFFFF);
     }
     else {
-        print_string("EaxOS 4.3", 139, 341, 0x0000);
-        print_string("EaxOS 4.3", 138, 340, 0xFFFF);
+        print_string("EaxOS 4.4", 139, 341, 0x0000);
+        print_string("EaxOS 4.4", 138, 340, 0xFFFF);
     }
 }
 
@@ -5214,7 +5200,6 @@ void glitchvoid() {
         unsigned char scan_code = inb(0x60);
         if (scan_code == 0x01) {
             while (inb(0x64) & 0x01) { inb(0x60); }
-            glitch_timer = 0;
             glitch = 0;
             drag = 0;
             pos_x = 640;
@@ -5232,7 +5217,6 @@ void glitchvoid() {
         unsigned short rand_color = (unsigned short)(glitch_speed & 0xFFFF);
         back_buffer[rand_pixel] = rand_color;
     }
-    glitch_timer++;
 }
 
 unsigned short rgb565(int r, int g, int b) {
