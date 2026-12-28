@@ -1,5 +1,9 @@
 unsigned char audio_buffer[32768] __attribute__((aligned(65536)));
 int sb16_ready = 0;
+extern volatile int smp_ap_running;
+extern volatile int sb_job_pending;
+extern volatile unsigned int sb_job_sample;
+extern volatile unsigned int sb_job_length;
 void sb16_write(unsigned char reg);
 unsigned char inb(unsigned short port);
 void outb(unsigned short port, unsigned char data);
@@ -57,13 +61,11 @@ void setup_dma(unsigned int addr, unsigned int length){
     outb(dma1_ch1_count_reg, (unsigned char)((count >> 8)& 0xFF));
     outb(dma1_mask_reg, 1);
 }
-void play(unsigned int sample, unsigned int length){
+void sb16_hw_play(unsigned int sample, unsigned int length) {
     if (sb16_ready == 0 || length == 0 || length > 32768) {
         return;
     }
-    sb16_write(0xD0);
     inb(0x22E);
-    extern unsigned char audio_buffer[];
     unsigned int addr = (unsigned int)audio_buffer;
     setup_dma(addr, length);
     sb16_write(0x41);
@@ -75,4 +77,17 @@ void play(unsigned int sample, unsigned int length){
     sb16_write((unsigned char)(block_size & 0xFF));
     sb16_write((unsigned char)((block_size >> 8) & 0xFF));
     inb(SB_READ_STATUS);
+}
+void play(unsigned int sample, unsigned int length) {
+    if (sb16_ready == 0 || length == 0 || length > 32768) {
+        return;
+    }
+    if (smp_ap_running == 1) {
+        sb_job_sample = sample;
+        sb_job_length = length;
+        sb_job_pending = 1;
+    }
+    else {
+        sb16_hw_play(sample, length);
+    }
 }

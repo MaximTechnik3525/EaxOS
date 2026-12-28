@@ -626,6 +626,8 @@ void draw_calc(char* expr, char* res);
 void calc();
 void delete_file(int sec);
 int ctrl = 0;
+int init_smp();
+extern volatile int smp_ap_running;
 int error_vis = 0;
 void copy_file(int sec);
 void kaleidoscope();
@@ -1849,6 +1851,9 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     else {
         serial_print("\nSound Blaster 16 not found!\n");
     }
+    sleep(100);
+    init_smp();
+    sleep(100);
     serial_print("\nLoading EaxOS kernel...\n");
     _gfx_memory_backend = back_buffer;
     if (mbi->framebuffer_pitch > 0) { REAL_PITCH = mbi->framebuffer_pitch; }
@@ -2909,6 +2914,13 @@ void render_win() {
 			str_shadow("Hardware information", win2_x + 7, win2_y + 5, 0xFFFF);
 			str_shadow("Main information", win2_x + 28, win2_y + 30, 0xFFFF);
 			str_shadow("Your CPU:", win2_x + 28, win2_y + 54, 0xFFFF);
+            str_shadow("SMP:", win2_x + 230, win2_y + 74, 0xFFFF);
+            if (smp_ap_running == 1) {
+                str_shadow("Dual-core mode", win2_x + 260, win2_y + 74, 0x07E0);
+            }
+            else {
+                str_shadow("Single-core mode", win2_x + 260, win2_y + 74, 0x07E0);
+            }
 			str_shadow(cpu_name, win2_x + 88, win2_y + 54, 0xFF9E);
 			str_shadow("Total RAM (MB):", win2_x + 28, win2_y + 74, 0xFFFF);
 			str_shadow(ram, win2_x + 124, win2_y + 74, 0xFF9E);

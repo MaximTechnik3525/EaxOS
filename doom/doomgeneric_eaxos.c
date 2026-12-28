@@ -80,8 +80,8 @@ void DG_DrawFrame() {
         }
     }
     sys_api->update_screen();
-    sys_api->sleep(26);
-    ticks_ms += 28;
+    sys_api->sleep(23);
+    ticks_ms += 25;
 }
 void DG_SleepMs(uint32_t ms) {
     sys_api->sleep(ms);

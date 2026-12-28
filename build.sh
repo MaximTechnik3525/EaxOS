@@ -8,9 +8,11 @@ gcc -m32 -c ata.c -o ata.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c pci.c -o pci.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c mmu.c -o mmu.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c sb16.c -o sb16.o -std=gnu99 -ffreestanding -O2 -w
+nasm -f elf32 ap_boot.asm -o ap_boot.o
+gcc -m32 -c smp.c -o smp.o -std=gnu99 -ffreestanding -O2 -w
 
 echo "=== [2/4] Линковка ядра и demo.elf ==="
-ld -m elf_i386 --no-warn-rwx-segments -T linker.ld entry.o kernel.o ata.o pci.o mmu.o sb16.o -o mykernel.bin
+ld -m elf_i386 --no-warn-rwx-segments -T linker.ld entry.o ap_boot.o kernel.o ata.o pci.o mmu.o sb16.o smp.o -o mykernel.bin
 
 gcc -m32 -c demo.c -o demo.o -std=gnu99 -ffreestanding -O2 -w
 ld -m elf_i386 --no-warn-rwx-segments -T app.ld demo.o -o demo.elf
@@ -77,4 +79,4 @@ echo "============================================="
 
 rm -f disk.img
 qemu-img create -f raw disk.img 10M
-qemu-system-i386 -serial stdio -cdrom eaxos.iso -device ahci,id=ahci -drive id=sata0,file=disk.img,format=raw,if=none -device ide-hd,drive=sata0,bus=ahci.0 -m 256M -vga std -audiodev alsa,id=spk0,out.frequency=11025,out.channels=1,out.format=u8 -audiodev alsa,id=snd0 -machine pc,pcspk-audiodev=spk0 -device sb16,audiodev=snd0 -netdev user,id=net0 -device rtl8139,netdev=net0
+qemu-system-i386 -enable-kvm -smp 2 -serial stdio -cdrom eaxos.iso -device ahci,id=ahci -drive id=sata0,file=disk.img,format=raw,if=none -device ide-hd,drive=sata0,bus=ahci.0 -m 256M -vga std -audiodev alsa,id=spk0,out.frequency=11025,out.channels=1,out.format=u8 -audiodev alsa,id=snd0,out.mixing-engine=off,out.buffer-length=20000 -machine pc,pcspk-audiodev=spk0 -device sb16,audiodev=snd0 -netdev user,id=net0 -device rtl8139,netdev=net0
