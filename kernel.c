@@ -1303,8 +1303,8 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                             int n1[6] = {523, 659, 784, 1046, 784, 1046};
                             int n2[6] = {261, 329, 392, 523, 392, 523};
                             for (int i = 0; i < 6; i++) {
-                                sb16play(n1[i], n2[i], (i == 5) ? 260 : 80);
-                                sleep((i == 5) ? 260 : 80);
+                                sb16play(n1[i], n2[i], (i == 5) ? 300 : 120);
+                                sleep((i == 5) ? 300 : 120);
                             }
                         }
                         else {
@@ -1322,7 +1322,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                             sb16play(440, 220, 120); sleep(150);
                             sb16play(440, 220, 120); sleep(150);
                             sb16play(349, 174, 90); sleep(95);
-                            sb16play(523, 261, 45); sleep(50);
+                            sb16play(523, 261, 75); sleep(80);
                             sb16play(440, 220, 260); sleep(260);
                         }
                         else {
@@ -2442,19 +2442,31 @@ void execute_commands(char* str) {
             draw_window();
             continue;
         }
-        else if (str[i] == 'b' && str[i+1] == 'e' && str[i+2] == 'e' && str[i+3] == 'p' && str[i+4] == '#') {
-            char* arg_ptr = &str[i+5];
-            int freq = parse_number(&arg_ptr);
+        else if (str[i] == 's' && str[i+1] == 'n' && str[i+2] == 'd' && str[i+3] == '#') {
+            char* arg_ptr = &str[i+4];
+            int freq1 = parse_number(&arg_ptr);
+            int freq2 = parse_number(&arg_ptr);
             int ms = parse_number(&arg_ptr);
-            if (freq > 0 && ms > 0) {
-                play_sound(freq); sleep(ms); no_sound(); sleep(20);
+            if (freq1 > 0 && freq2 >= 0 && ms > 0) {
+                if (sb16_ready == 1) { 
+                    sb16play(freq1, freq2, ms); sleep(ms);
+                }
+                else {
+                    play_sound(freq1); sleep(ms); no_sound();
+                }
             }
             i = (int)(arg_ptr - str);
             continue;
         }
         else if (str[i] == 's' && str[i+1] == 'c' && str[i+2] == 'o' && str[i+3] == 'i' && str[i+4] == 'n') {
             i += 5;
-            play_sound(988); sleep(80); play_sound(1318); sleep(220); no_sound();
+            if (sb16_ready == 1) {
+                sb16play(988, 1976, 80); sleep(80);
+                sb16play(1318, 2636, 260); sleep(120);
+            }
+            else {
+                play_sound(988); sleep(80); play_sound(1318); sleep(220); no_sound();
+            }
             continue;
         }
         else if (str[i] == 'c' && str[i+1] == 's' && str[i+2] == '3') {
@@ -5097,12 +5109,11 @@ void clock() {
     print_string("/", 1158, 704, 0x0000);
     print_string("/", 1157, 703, 0xFFFF);
     if (day == 19 && month == 11 && was_ee == 0) {
-        play_sound(523); sleep(80);
-        play_sound(659); sleep(80);
-        play_sound(784); sleep(80);
-        no_sound();
-        print_string("The era of 3.9 development has ended. Special release day: 19.11", 6, 6, 0x0000);
-        print_string("The era of 3.9 development has ended. Special release day: 19.11", 5, 5, 0xFFFF);
+        // play_sound(523); sleep(80);
+        // play_sound(659); sleep(80);
+        // play_sound(784); sleep(80);
+        // no_sound();
+        str_shadow("The era of 3.9 development has ended. Special release day: 19.11", 5, 5, 0xFFFF);
         was_ee = 1;
     }
     if ((month == 12 || month == 1 || month == 2) && show_snow == 1) {

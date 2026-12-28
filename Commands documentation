@@ -71,8 +71,8 @@ Commands for managing the desktop environment, color themes, and kernel states.
 5. SOUND (PC SPEAKER)
 ------------------------------------------------------------------------
 Direct hardware control of the motherboard PC Speaker.
-* beep#FREQ#MS       - Plays a tone at FREQ (Hz) for MS (milliseconds).
-* scoin              - Plays the classic two-tone coin pickup sound effect.
+* snd#FREQ1#FREQ2#MS  - Plays a dual-voice Sound Blaster 16 DMA chord at FREQ1 and FREQ2 (Hz) for MS (milliseconds) (set FREQ2 to 0 for a single tone).
+* scoin               - Plays the classic two-tone coin pickup sound effect.
 
 ------------------------------------------------------------------------
 6. INPUT, EXCEPTIONS & SYSTEM CONTROL
