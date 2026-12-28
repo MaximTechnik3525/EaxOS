@@ -14,7 +14,7 @@ static void I_EaxOS_Shut(void) { if (sys_api) sys_api->no_sound(); }
 static int I_EaxOS_Lump(sfxinfo_t *sfx) {
     char name[16];
     extern int snprintf(char* s, size_t n, const char* f, ...);
-    snprintf(name, 16, "dp%s", sfx->name);
+    snprintf(name, 16, "ds%s", sfx->name);
     return W_CheckNumForName(name);
 }
 static void I_EaxOS_Upd(void) {}
@@ -39,17 +39,16 @@ static int I_EaxOS_Start(sfxinfo_t *sfx, int ch, int vol, int sep) {
             sys_api->sleep(2);
         }
     } else if (d[0] == 3 && d[1] == 0) {
-        int count = len - 8;
-        int step = (count > 14) ? (count / 14) : 1;
-        for (int i = 0; i < count; i += step) {
-            int amp = (int)d[8 + i] - 128;
-            if (amp < 0) amp = -amp;
-            if (amp < 6) sys_api->no_sound();
-            else sys_api->play_sound(120 + amp * 16);
-            sys_api->sleep(2);
+        unsigned int rate = d[2] | (d[3] << 8);
+        unsigned int dmx_len = d[4] | (d[5] << 8) | (d[6] << 16) | (d[7] << 24);
+        if (dmx_len > (unsigned int)(len - 8)) { dmx_len = len - 8; }
+        if (rate == 0) {
+            rate = 11025;
+        }
+        if (sys_api->play_pcm && dmx_len > 32) {
+            sys_api->play_pcm((unsigned char*)(d + 24), dmx_len - 32, rate);
         }
     }
-    sys_api->no_sound();
     return ch;
 }
 sound_module_t eaxos_pcspeaker_module = {

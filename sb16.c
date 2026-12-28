@@ -61,6 +61,8 @@ void play(unsigned int sample, unsigned int length){
     if (sb16_ready == 0 || length == 0 || length > 32768) {
         return;
     }
+    sb16_write(0xD0);
+    inb(0x22E);
     extern unsigned char audio_buffer[];
     unsigned int addr = (unsigned int)audio_buffer;
     setup_dma(addr, length);
@@ -72,4 +74,5 @@ void play(unsigned int sample, unsigned int length){
     unsigned int block_size = length - 1;
     sb16_write((unsigned char)(block_size & 0xFF));
     sb16_write((unsigned char)((block_size >> 8) & 0xFF));
+    inb(SB_READ_STATUS);
 }

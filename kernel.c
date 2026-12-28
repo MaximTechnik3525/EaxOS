@@ -638,6 +638,7 @@ void serial_putchar(char c);
 void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
 int was_click = 0;
+void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate);
 void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms);
 unsigned short get_bg_color(int y) {
     if (theme == 1) { return rgb565(2 + (y / 90), 8 + (y / 24), 14 + (y / 42)); }
@@ -2252,6 +2253,7 @@ int load_elf(char* file_buffer) {
     api.outb = outb;
     api.wad_addr = doom_wad_addr;
     api.wad_size = doom_wad_size;
+    api.play_pcm = api_play_pcm;
     void (*entry_point)(eaxos_api_t*) = (void (*)(eaxos_api_t*))(ehdr->e_entry);
     entry_point(&api);
     draw_window();
@@ -4273,12 +4275,6 @@ void shutdown() {
     serial_print("\nShutting down...\n");
     drag = 2;
     no_sound();
-    if (sound == 1 && sb16_ready == 1) {
-        sb16play(600, 900, 140); sleep(140);
-        sb16play(400, 600, 140); sleep(140);
-        sb16play(200, 300, 140); sleep(140);
-        sb16play(100, 50, 350); sleep(350);
-    }
     if (so_screen == 1) {
     for (int y = 0; y < y_render; y++) {
         int row_offset = (y << 10) + (y << 8);
@@ -4311,6 +4307,14 @@ void shutdown() {
     print_string("EaxOS is shutting down...", 576, 421, 0x0000);
     print_string("EaxOS is shutting down...", 575, 420, 0xF800);
     update_screen();
+    sleep(100);
+    update_screen();
+    if (sound == 1 && sb16_ready == 1) {
+        sb16play(600, 900, 140); sleep(140);
+        sb16play(400, 600, 140); sleep(140);
+        sb16play(200, 300, 140); sleep(140);
+        sb16play(100, 50, 350); sleep(350);
+    }
     sleep(700);
     }
     outw(0xB004, 0x2000);
@@ -4324,12 +4328,6 @@ void reboot() {
     serial_print("\nRebooting...\n");
     drag = 2;
     no_sound();
-    if (sound == 1 && sb16_ready == 1) {
-        sb16play(600, 900, 140); sleep(140);
-        sb16play(400, 600, 140); sleep(140);
-        sb16play(200, 300, 140); sleep(140);
-        sb16play(100, 50, 350); sleep(350);
-    }
     if (so_screen == 1) {
     for (int y = 0; y < y_render; y++) {
         int row_offset = (y << 10) + (y << 8);
@@ -4362,6 +4360,14 @@ void reboot() {
     print_string("EaxOS is rebooting...", 581, 421, 0x0000);
     print_string("EaxOS is rebooting...", 580, 420, 0xF800);
     update_screen();
+    sleep(100);
+    update_screen();
+    if (sound == 1 && sb16_ready == 1) {
+        sb16play(600, 900, 140); sleep(140);
+        sb16play(400, 600, 140); sleep(140);
+        sb16play(200, 300, 140); sleep(140);
+        sb16play(100, 50, 350); sleep(350);
+    }
     sleep(700);
     }
     outb(0x64, 0xFE);
@@ -4532,6 +4538,17 @@ void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms) {
         if (val < 0) { val = 0; }
         if (val > 255) { val = 255; }
         audio_buffer[i] = (unsigned char)val;
+    }
+    play(rate, len);
+}
+void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate) {
+    if (sb16_ready == 0 || sound == 0 || len == 0) { return; }
+    if (len > 32768) { len = 32768; }
+    unsigned int dwords = len >> 2;
+    unsigned int* dst32 = (unsigned int*)audio_buffer;
+    unsigned int* src32 = (unsigned int*)data;
+    for (unsigned int i = 0; i < dwords; i++) {
+        dst32[i] = src32[i];
     }
     play(rate, len);
 }

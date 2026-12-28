@@ -8,6 +8,7 @@ typedef struct {
     void (*print_string)(char* str, int x, int y, unsigned short color);
     void (*sleep)(unsigned int ms);
     void (*play_sound)(unsigned int nfreq);
+    void (*play_pcm)(unsigned char* data, unsigned int len, unsigned int rate);
     void (*no_sound)();
     unsigned char (*inb)(unsigned short port);
     void (*outb)(unsigned short port, unsigned char data);
