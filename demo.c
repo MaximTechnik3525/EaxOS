@@ -3,9 +3,9 @@ void _start(eaxos_api_t* api) {
     int px = 600;
     int py = 320;
     int size = 40;
-    api->play_sound(523); api->sleep(70);
-    api->play_sound(659); api->sleep(70);
-    api->play_sound(784); api->sleep(100);
+    // api->play_sound(523); api->sleep(70);
+    // api->play_sound(659); api->sleep(70);
+    // api->play_sound(784); api->sleep(100);
     api->no_sound();
     while (1) {
         for (int y = 0; y < api->screen_h; y++) {

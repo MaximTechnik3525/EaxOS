@@ -1114,6 +1114,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         control_panel();
                     }
                     if (ascii_char == 'm' && panel_opened == 1 && shift == 1 && demo_elf_addr != 0) {
+                        drag = 0;
                         load_elf(demo_elf_addr);
                     }
                     if (shift == 1 && ascii_char == 'l' && drag == 0 && disk_exists == 1) {
@@ -2921,7 +2922,7 @@ void render_win() {
 			else {
 				str_shadow("Disk for read and write not found!", win2_x + 64, win2_y + 134, 0xF800);
 			}
-			str_shadow("OS: EaxOS 4.3 build 221338", win2_x + 28, win2_y + 154, 0xFFFF);
+			str_shadow("OS: EaxOS 4.4 build 231612", win2_x + 28, win2_y + 154, 0xFFFF);
 			int up_m = uptime_sec / 60;
 			int up_s = uptime_sec % 60;
 			char up_m_str[10];
@@ -4048,7 +4049,7 @@ void disk_scanner() {
     glass_card(win2_x + 16, win2_y + 344, end_x - 16, win2_y + 462);
     str_shadow("Benchmark results", win2_x + 28, win2_y + 350, 0xFFFF);
     glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
-    str_shadow("EaxOS 4.3 | Press [ESC] to close this window.", win2_x + 10, win2_y + 482, 0xFFFF);
+    str_shadow("EaxOS | Press [ESC] to close this window.", win2_x + 10, win2_y + 482, 0xFFFF);
     if (disk_exists == 0) {
         str_shadow("Disk not found! ATA/SATA drive is disabled or missing.", win2_x + 28, win2_y + 54, 0xF800);
         str_shadow("Status: aborted (no storage device).", win2_x + 28, win2_y + 374, 0xF800);
@@ -4133,13 +4134,19 @@ void disk_scanner() {
                     gfx_memory[y * x_render + x] = block_col;
                 }
             }
-
-            if (i % 4 == 0) {
-                play_sound(600 + (i * 3));
-                update_screen();
-                sleep(8);
-                no_sound();
-            }
+            // if (i % 16 == 0) {
+            //     if (sb16_ready == 1) {
+            //         unsigned int f = 600 + (i * 3);
+            //         sb16play(f, f * 2, 120);
+            //         sleep(120);
+            //     }
+            //     else {
+            //         play_sound(600 + (i * 3));
+            //         sleep(8);
+            //         no_sound();
+            //     }
+            //     update_screen();
+            // }
         }
 
         char cycles_str[16], good_str[16], slow_str[16], bad_str[16];
