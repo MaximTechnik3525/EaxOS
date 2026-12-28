@@ -640,6 +640,7 @@ void init_mmu();
 void serial_putchar(char c);
 void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
+void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms);
 unsigned short get_bg_color(int y) {
     if (theme == 1) { return rgb565(2 + (y / 90), 8 + (y / 24), 14 + (y / 42)); }
     if (theme == 2) { return rgb565(12 + (y / 45), 2 + (y / 90), 8 + (y / 45)); }
@@ -4172,8 +4173,14 @@ void sleep(unsigned int ms) {
 void outw(unsigned short port, unsigned short val) { __asm__ volatile("outw %0, %1" : : "a"(val), "Nd"(port)); }
 void shutdown() {
     serial_print("\nShutting down...\n");
-    no_sound();
     drag = 2;
+    no_sound();
+    if (sound == 1 && sb16_ready == 1) {
+        sb16play(600, 900, 140); sleep(140);
+        sb16play(400, 600, 140); sleep(140);
+        sb16play(200, 300, 140); sleep(140);
+        sb16play(100, 50, 350); sleep(350);
+    }
     if (so_screen == 1) {
     for (int y = 0; y < y_render; y++) {
         int row_offset = (y << 10) + (y << 8);
@@ -4217,8 +4224,14 @@ void shutdown() {
 }
 void reboot() {
     serial_print("\nRebooting...\n");
-    no_sound();
     drag = 2;
+    no_sound();
+    if (sound == 1 && sb16_ready == 1) {
+        sb16play(600, 900, 140); sleep(140);
+        sb16play(400, 600, 140); sleep(140);
+        sb16play(200, 300, 140); sleep(140);
+        sb16play(100, 50, 350); sleep(350);
+    }
     if (so_screen == 1) {
     for (int y = 0; y < y_render; y++) {
         int row_offset = (y << 10) + (y << 8);
