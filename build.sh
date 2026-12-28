@@ -7,9 +7,10 @@ gcc -m32 -c kernel.c -o kernel.o -std=gnu99 -ffreestanding -w
 gcc -m32 -c ata.c -o ata.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c pci.c -o pci.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c mmu.c -o mmu.o -std=gnu99 -ffreestanding -O2 -w
+gcc -m32 -c sb16.c -o sb16.o -std=gnu99 -ffreestanding -O2 -w
 
 echo "=== [2/4] Линковка ядра и demo.elf ==="
-ld -m elf_i386 --no-warn-rwx-segments -T linker.ld entry.o kernel.o ata.o pci.o mmu.o -o mykernel.bin
+ld -m elf_i386 --no-warn-rwx-segments -T linker.ld entry.o kernel.o ata.o pci.o mmu.o sb16.o -o mykernel.bin
 
 gcc -m32 -c demo.c -o demo.o -std=gnu99 -ffreestanding -O2 -w
 ld -m elf_i386 --no-warn-rwx-segments -T app.ld demo.o -o demo.elf

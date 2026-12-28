@@ -117,6 +117,10 @@ void pci_scan(int txt_x, int txt_y);
 void screensaver();
 void update_screen();
 void pass();
+int init_sb16();
+void play(unsigned int sample, unsigned int length);
+extern unsigned char audio_buffer[32768];
+extern int sb16_ready;
 void login_screen();
 void glitch_void();
 unsigned short* real_framebuffer;
@@ -1753,6 +1757,12 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     real_framebuffer = (unsigned short*)(unsigned long)mbi->framebuffer_addr;
     init_serial();
     init_mmu();
+    if (init_sb16()) {
+        serial_print("\nSound Blaster 16 initialized!\n");
+    }
+    else {
+        serial_print("\nSound Blaster 16 not found!\n");
+    }
     serial_print("\nLoading EaxOS kernel...\n");
     _gfx_memory_backend = back_buffer;
     if (mbi->framebuffer_pitch > 0) { REAL_PITCH = mbi->framebuffer_pitch; }
@@ -4329,7 +4339,32 @@ void play_sound(unsigned int nfreq) {
         }
     }
 }
-
+void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms) {
+    if (sb16_ready == 0 || sound == 0) { return; }
+    unsigned int rate = 11025;
+    unsigned int len = (rate * ms) / 1000;
+    if (len > 32768) { len = 32768; }
+    if (len < 64) { len = 64; }
+    unsigned int p1 = (freq1 > 0) ? (rate / freq1) : 0;
+    unsigned int p2 = (freq2 > 0) ? (rate / freq2) : 0;
+    for (unsigned int i = 0; i < len; i++) {
+        int val = 128;
+        int env = 45 - (int)((i * 40) / len);
+        if (env < 5) { env = 5; }
+        if (p1 > 0) {
+            int w1 = ((i % p1) < (p1 / 2)) ? env : -env;
+            val += w1;
+        }
+        if (p2 > 0) {
+            int w2 = ((i % p2) < (p2 / 2)) ? (env / 2) : -(env / 2);
+            val += w2;
+        }
+        if (val < 0) { val = 0; }
+        if (val > 255) { val = 255; }
+        audio_buffer[i] = (unsigned char)val;
+    }
+    play(rate, len);
+}
 void no_sound() {
     unsigned char tmp = inb(0x61) & 0xFC;
     outb(0x61, tmp);
