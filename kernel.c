@@ -1916,6 +1916,52 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     print_string("By MaximTechnik3525", 11, 16, 0x0000);
     print_string("By MaximTechnik3525", 10, 15, 0xFFFF);
     update_screen();
+    sleep(100);
+    update_screen();
+    // sb16play(523, 659, 220); sleep(230); sb16play(784, 1046, 350);
+    if (sound == 1) {
+        if (sb16_ready == 1) {
+            unsigned int rate = 11025;
+            unsigned int len = 13230;
+            unsigned int phase1 = 0;
+            unsigned int phase2 = 0;
+            for (unsigned int i = 0; i < len; i++) {
+                unsigned int freq = 100;
+                int env = 42;
+                if (i < 1650) {
+                    freq = 100;
+                }
+                else if (i < 3300) {
+                    freq = 200;
+                }
+                else if (i < 4950) {
+                    freq = 400;
+                }
+                else if (i < 6800) {
+                    freq = 600;
+                }
+                else {
+                    unsigned int tail_i = i - 6800;
+                    unsigned int tail_len = len - 6800;
+                    freq = 50 + (tail_i < 400 ? (400 - tail_i) / 8 : 0);
+                    env = 58 - (int)((tail_i * 54) / tail_len);
+                    if (env < 2) {
+                        env = 2;
+                    } 
+                }
+                phase1 += freq;
+                phase2 += freq * 2;
+                int w1 = ((phase1 % rate) < (rate / 2)) ? env : -env;
+                int w2 = ((phase2 % rate) < (rate / 2)) ? (env / 2) : -(env / 2);
+                int val = 128 + w1 + w2;
+                if (val < 0) { val = 0; }
+                if (val > 255) { val = 255; }
+                audio_buffer[i] = (unsigned char)val;
+            }
+            play(rate, len);
+            sleep(1200);
+        }
+    }
     sleep(700);
     }
     char rp[11];
