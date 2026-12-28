@@ -4361,8 +4361,15 @@ void error(char* err) {
     str_shadow("Technical info: STOP 0x000001E (DEFAULT EAXOS STOP)", 56, 415, 0xCE79);
     str_shadow("Press [R] to reboot now, or wait 15 seconds for automatic restart...", 16, 703, 0xFFFF);
     update_screen();
-    play_sound(100);
+    sleep(100);
+    update_screen();
+    if (sb16_ready == 0) {
+        play_sound(100);
+    }
     for (int t = 0; t < 1500; t++) {
+        if (sb16_ready == 1 && (t % 290) == 0) {
+            sb16play(65, 98, 2950);
+        }
         if (inb(0x64) & 0x01) {
             unsigned char sc = inb(0x60);
             if (sc == 0x13) {
@@ -4408,7 +4415,13 @@ void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms) {
     unsigned int p2 = (freq2 > 0) ? (rate / freq2) : 0;
     for (unsigned int i = 0; i < len; i++) {
         int val = 128;
-        int env = 45 - (int)((i * 40) / len);
+        int env = 0;
+        if (ms >= 2900) {
+            env = 40;
+        }
+        else {
+            env = 45 - (int)((i * 40) / len);
+        }
         if (env < 5) { env = 5; }
         if (p1 > 0) {
             int w1 = ((i % p1) < (p1 / 2)) ? env : -env;
