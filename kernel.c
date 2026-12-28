@@ -640,6 +640,7 @@ void init_mmu();
 void serial_putchar(char c);
 void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
+int was_click = 0;
 void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms);
 unsigned short get_bg_color(int y) {
     if (theme == 1) { return rgb565(2 + (y / 90), 8 + (y / 24), 14 + (y / 42)); }
@@ -1014,6 +1015,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                 else if (scan_code == 0x9D) { ctrl = 0; }
                 if (scan_code >= 0x80 && synth_opened == 1) {
                     no_sound();
+                    was_click = 0;
                 }
                 if (scan_code < 0x80 && w_mode == 0 && drag != 2) { // KEYBOARD CLICKS
                     timer = 0;
@@ -1234,72 +1236,159 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                             kaleidoscope();
                         }
                     }
-                    if (ascii_char == '1' && synth_opened == 1) {
-                        play_sound(100);
-                    }
-                    else if (ascii_char == '2' && synth_opened == 1) {
-                        play_sound(200);
-                    }
-                    else if (ascii_char == '3' && synth_opened == 1) {
-                        play_sound(300);
-                    }
-                    else if (ascii_char == '4' && synth_opened == 1) {
-                        play_sound(400);
-                    }
-                    else if (ascii_char == '5' && synth_opened == 1) {
-                        play_sound(500);
-                    }
-                    else if (ascii_char == '6' && synth_opened == 1) {
-                        play_sound(600);
-                    }
-                    else if (ascii_char == '7' && synth_opened == 1) {
-                        play_sound(700);
-                    }
-                    else if (ascii_char == '8' && synth_opened == 1) {
-                        play_sound(800);
-                    }
-                    else if (ascii_char == '9' && synth_opened == 1) {
-                        play_sound(900);
-                    }
-                    else if (ascii_char == '0' && synth_opened == 1) {
-                        play_sound(1000);
+                    if (ascii_char >= '0' && ascii_char <= '9' && synth_opened == 1 && was_click == 0) {
+                        int n = (ascii_char == '0') ? 10 : (ascii_char - '0');
+                        unsigned int base_freq = n * 100;
+                        if (sb16_ready == 1) {
+                            sb16play(base_freq, base_freq * 2, 700);
+                            was_click = 1;
+                        }
+                        else {
+                            play_sound(base_freq);
+                        }
                     }
                     else if (ascii_char == 'a' && synth_opened == 1) {
-                        play_sound(988); sleep(80); play_sound(1318); sleep(220); no_sound();
+                        if (sb16_ready == 1) {
+                            sb16play(988, 1976, 80); sleep(80);
+                            sb16play(1318, 2636, 260);
+                        }
+                        else {
+                            play_sound(988); sleep(80); play_sound(1318); sleep(220); no_sound();
+                        }
                     }
                     else if (ascii_char == 's' && synth_opened == 1) {
-                        for (int f = 1400; f > 250; f -= 60) {
-                            play_sound(f);
-                            sleep(8);
+                        if (sb16_ready == 1) {
+                            unsigned int rate = 11025;
+                            unsigned int len = 4410;
+                            unsigned int phase = 0;
+                            for (unsigned int i = 0; i < len; i++) {
+                                unsigned int freq = 1400 - (i * 1150) / len;
+                                int env = 45 - (int)((i * 35) / len);
+                                phase += freq;
+                                int w = ((phase % rate) < (rate / 2)) ? env : -env;
+                                audio_buffer[i] = (unsigned char)(128 + w);
+                            }
+                            play(rate, len);
                         }
-                        no_sound();
+                        else {
+                            for (int f = 1400; f > 250; f -= 60) {
+                                play_sound(f);
+                                sleep(8);
+                            }
+                            no_sound();
+                        }
                     }
                     else if (ascii_char == 'd' && synth_opened == 1) {
-                        for (int i = 0; i < 6; i++) {
-                            play_sound(900); sleep(45);
-                            play_sound(650); sleep(45);
+                        if (sb16_ready == 1) {
+                            unsigned int rate = 11025;
+                            unsigned int len = 6615;
+                            unsigned int phase1 = 0, phase2 = 0;
+                            for (unsigned int i = 0; i < len; i++) {
+                                int step = (i / 1100) % 2;
+                                unsigned int f1 = (step == 0) ? 880 : 622;
+                                unsigned int f2 = (step == 0) ? 1175 : 880;
+                                phase1 += f1;
+                                phase2 += f2;
+                                int w1 = ((phase1 % rate) < (rate / 2)) ? 35 : -35;
+                                int w2 = ((phase2 % rate) < (rate / 2)) ? 18 : -18;
+                                audio_buffer[i] = (unsigned char)(128 + w1 + w2);
+                            }
+                            play(rate, len);
                         }
-                        no_sound();
+                        else {
+                            for (int i = 0; i < 6; i++) {
+                                play_sound(900); sleep(45);
+                                play_sound(650); sleep(45);
+                            }
+                            no_sound();
+                        }
                     }
                     else if (ascii_char == 'f' && synth_opened == 1) {
-                        int notes[6] = {523, 659, 784, 1046, 784, 1046};
-                        for (int i = 0; i < 6; i++) {
-                            play_sound(notes[i]);
-                            sleep(75);
+                        if (sb16_ready == 1) {
+                            int n1[6] = {523, 659, 784, 1046, 784, 1046};
+                            int n2[6] = {261, 329, 392, 523, 392, 523};
+                            for (int i = 0; i < 6; i++) {
+                                sb16play(n1[i], n2[i], (i == 5) ? 260 : 80);
+                                sleep((i == 5) ? 260 : 80);
+                            }
                         }
-                        no_sound();
+                        else {
+                            int notes[6] = {523, 659, 784, 1046, 784, 1046};
+                            for (int i = 0; i < 6; i++) {
+                                play_sound(notes[i]);
+                                sleep(75);
+                            }
+                            no_sound();
+                        }
                     }
                     else if (ascii_char == 'g' && synth_opened == 1) {
-                        play_sound(440); sleep(120); no_sound(); sleep(30);
-                        play_sound(440); sleep(120); no_sound(); sleep(30);
-                        play_sound(440); sleep(120); no_sound(); sleep(30);
-                        play_sound(349); sleep(90);
-                        play_sound(523); sleep(45);
-                        play_sound(440); sleep(180);
-                        no_sound();
+                        if (sb16_ready == 1) {
+                            sb16play(440, 220, 120); sleep(150);
+                            sb16play(440, 220, 120); sleep(150);
+                            sb16play(440, 220, 120); sleep(150);
+                            sb16play(349, 174, 90); sleep(95);
+                            sb16play(523, 261, 45); sleep(50);
+                            sb16play(440, 220, 260); sleep(260);
+                        }
+                        else {
+                            play_sound(440); sleep(120); no_sound(); sleep(30);
+                            play_sound(440); sleep(120); no_sound(); sleep(30);
+                            play_sound(440); sleep(120); no_sound(); sleep(30);
+                            play_sound(349); sleep(90);
+                            play_sound(523); sleep(45);
+                            play_sound(440); sleep(180);
+                            no_sound();
+                        }
                     }
                     else if (ascii_char == 'h' && synth_opened == 1) {
-                        play_sound(100); sleep(150); play_sound(200); sleep(150); play_sound(400); sleep(150); play_sound(600); sleep(150); play_sound(50); sleep(200); no_sound();
+                        if (sb16_ready == 1) {
+                                if (sound == 1) {
+        if (sb16_ready == 1) {
+            unsigned int rate = 11025;
+            unsigned int len = 13230;
+            unsigned int phase1 = 0;
+            unsigned int phase2 = 0;
+            for (unsigned int i = 0; i < len; i++) {
+                unsigned int freq = 100;
+                int env = 42;
+                if (i < 1650) {
+                    freq = 100;
+                }
+                else if (i < 3300) {
+                    freq = 200;
+                }
+                else if (i < 4950) {
+                    freq = 400;
+                }
+                else if (i < 6800) {
+                    freq = 600;
+                }
+                else {
+                    unsigned int tail_i = i - 6800;
+                    unsigned int tail_len = len - 6800;
+                    freq = 50 + (tail_i < 400 ? (400 - tail_i) / 8 : 0);
+                    env = 58 - (int)((tail_i * 54) / tail_len);
+                    if (env < 2) {
+                        env = 2;
+                    } 
+                }
+                phase1 += freq;
+                phase2 += freq * 2;
+                int w1 = ((phase1 % rate) < (rate / 2)) ? env : -env;
+                int w2 = ((phase2 % rate) < (rate / 2)) ? (env / 2) : -(env / 2);
+                int val = 128 + w1 + w2;
+                if (val < 0) { val = 0; }
+                if (val > 255) { val = 255; }
+                audio_buffer[i] = (unsigned char)val;
+            }
+            play(rate, len);
+            sleep(1200);
+        }
+    }
+                        }
+                        else {
+                            play_sound(100); sleep(150); play_sound(200); sleep(150); play_sound(400); sleep(150); play_sound(600); sleep(150); play_sound(50); sleep(200); no_sound();
+                        }
                     }
                     if (shift == 1 && ascii_char == 'f' && explorer_opened == 1) {
                         createdFiles = 0;
