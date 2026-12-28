@@ -3102,8 +3102,12 @@ void render_win() {
 			if (sound == 0) {
 				print_string("WARNING: system sound is off! Enable it in the control panel.", win2_x + 135, win2_y + 45, 0xF800);
 			}
-			else {
-				print_string("KEYS [1 - 0] to play notes (Hold to sustain)", win2_x + 135, win2_y + 34, 0x07FF);
+			else if (sb16_ready == 1) {
+				print_string("SB16 sound: KEYS [1 - 0] to play notes (Hold to sustain)", win2_x + 135, win2_y + 34, 0x07FF);
+				print_string("FX: [A, S, D, F, G, H]", win2_x + 135, win2_y + 54, 0x87E0);
+			}
+            else {
+				print_string("PC speaker sound: KEYS [1 - 0] to play notes (Hold to sustain)", win2_x + 135, win2_y + 34, 0x07FF);
 				print_string("FX: [A, S, D, F, G, H]", win2_x + 135, win2_y + 54, 0x87E0);
 			}
 			int kb_x = win2_x + 33;
