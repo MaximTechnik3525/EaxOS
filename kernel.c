@@ -1599,20 +1599,46 @@ void pong() {
             if (ball_x < 170) {
                 ball_x = swin_x + 10;
                 ball_dx = -ball_dx;
+                if (sound == 1) {
+                    if (sb16_ready == 1) {
+                        sb16play(750, 750, 100);
+                    }
+                    else {
+                        play_sound(750); sleep(90);
+                        no_sound();
+                    }
+                }
             }
             if (ball_x > 1090) {
                 ball_x = 1090;
                 ball_dx = -ball_dx;
+                if (sound == 1) {
+                    if (sb16_ready == 1) {
+                        sb16play(750, 750, 100);
+                    }
+                    else {
+                        play_sound(750); sleep(90);
+                        no_sound();
+                    }
+                }
             }
             if (ball_y < swin_y + 30) {
                 ball_y = swin_y + 30;
                 ball_dy = -ball_dy;
+                if (sound == 1) {
+                    if (sb16_ready == 1) {
+                        sb16play(750, 750, 100);
+                    }
+                    else {
+                        play_sound(750); sleep(90);
+                        no_sound();
+                    }
+                }
             }
             if (ball_y + ball_size >= pad_y && ball_y <= pad_y + pad_h) {
                 if (ball_x + ball_size >= pad_x && ball_x <= pad_x + pad_w) {
                     ball_y = pad_y - ball_size;
                     ball_dy = -ball_dy;
-                    no_sound();
                     collisions++;
                     score++;
                     char str_score[10];
@@ -1629,6 +1655,15 @@ void pong() {
                         ball_dy -= 1;
                     }
                     draw_pong_pad(pad_x, pad_y, 0);
+                    if (sound == 1) {
+                        if (sb16_ready == 1) {
+                            sb16play(500, 500, 100);
+                        }
+                        else {
+                            play_sound(500); sleep(90);
+                            no_sound();
+                        }
+                    }
                 }
             }
             if (ball_y > pad_y) {
@@ -1645,11 +1680,25 @@ void pong() {
                 ball_dx = 3;
                 ball_dy = 3;
                 draw_window();
-                no_sound();
+                if (sound == 1) {
+                    if (sb16_ready == 1) {
+                        sb16play(700, 700, 100); sleep(100);
+                        sb16play(500, 500, 100); sleep(100);
+                        sb16play(300, 300, 100); sleep(100);
+                        sb16play(150, 150, 300); sleep(300);
+                    }
+                    else {
+                        play_sound(700); sleep(100);
+                        play_sound(500); sleep(100);
+                        play_sound(300); sleep(100);
+                        play_sound(150); sleep(300);
+                        no_sound();
+                    }
+                }
                 break;
             }
             draw_pong_ball(ball_x, ball_y, 0);
-            sleep(12);
+            sleep(10);
             update_screen();
         }
 }
@@ -2746,7 +2795,7 @@ void render_win() {
             glass_card(win2_x + 16, win2_y + 200, win2_x + win2_w - 16, win2_y + 462);
 			str_shadow("Help center", win2_x + 7, win2_y + 5, 0xFFFF);
             str_shadow("Navigation and window management", win2_x + 28, win2_y + 30, 0xFFFF);
-			str_shadow("[Mouse] or [Arrows] - Move the cursor.", win2_x + 28, win2_y + 54, 0xFFFF);
+			str_shadow("[Mouse] - Move the cursor.", win2_x + 28, win2_y + 54, 0xFFFF);
             str_shadow("[E] or [LMB] - Cursor click.", win2_x + 28, win2_y + 74, 0xFFFF);
 			str_shadow("[ESC] - Close the active window and redraw the desktop.", win2_x + 28, win2_y + 94, 0xFFFF);
             str_shadow("Hold [LMB] on a window's title to move it.", win2_x + 28, win2_y + 114, 0xFFFF);
