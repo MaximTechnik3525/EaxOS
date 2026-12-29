@@ -46,7 +46,10 @@ int init_sb16() {
 #define dma1_ch1_count_reg   0x03
 #define dma1_ch1_page_reg   0x83
 void sb16_write(unsigned char reg){
-    while (inb(SB_WRITE_DATA) & 0x80);
+    int timeout = 100000;
+    while ((inb(SB_WRITE_DATA) & 0x80) && timeout > 0) {
+        timeout--;
+    }
     outb(SB_WRITE_DATA, reg);
 }
 void setup_dma(unsigned int addr, unsigned int length){
@@ -66,7 +69,7 @@ void sb16_hw_play(unsigned int sample, unsigned int length) {
         return;
     }
     inb(0x22E);
-    unsigned int addr = (unsigned int)audio_buffer;
+    unsigned int addr = (unsigned int)audio_buffer + 2048;
     setup_dma(addr, length);
     sb16_write(0x41);
     sb16_write((unsigned char)((sample >> 8) & 0xFF));
@@ -78,14 +81,68 @@ void sb16_hw_play(unsigned int sample, unsigned int length) {
     sb16_write((unsigned char)((block_size >> 8) & 0xFF));
     inb(SB_READ_STATUS);
 }
+void sb16_start_ring() {
+    if (sb16_ready == 0) { return; }
+    for (int i = 0; i < 2048; i++) {
+        audio_buffer[i] = 128;
+    }
+    unsigned int addr = (unsigned int)audio_buffer;
+    unsigned int count = 2048 - 1;
+    outb(dma1_mask_reg, 0x04 | 1);
+    outb(dma1_clear_ff_reg, 0);
+    outb(dma1_mode_reg, 0x58 | 1);
+    outb(dma1_ch1_addr_reg, (unsigned char)(addr & 0xFF));
+    outb(dma1_ch1_addr_reg, (unsigned char)((addr >> 8) & 0xFF));
+    outb(dma1_ch1_addr_reg, (unsigned char)((addr >> 16) & 0xFF));
+    outb(dma1_ch1_count_reg, (unsigned char)(count & 0xFF));
+    outb(dma1_ch1_count_reg, (unsigned char)((count >> 8) & 0xFF));
+    outb(dma1_mask_reg, 1);
+    sb16_write(0x41);
+    sb16_write((11025 >> 8) & 0xFF);
+    sb16_write(11025 & 0xFF);
+    sb16_write(0xC6);
+    sb16_write(0x00);
+    unsigned int half = 1024 - 1;
+    sb16_write(half & 0xFF);
+    sb16_write((half >> 8) & 0xFF);
+}
+#define AUDIO_QUEUE_SIZE 4
+typedef struct {
+    unsigned char data[30720];
+    unsigned int length;
+    unsigned int sample_rate;
+    volatile int ready;
+} audio_job_t;
+extern audio_job_t audio_queue[AUDIO_QUEUE_SIZE];
+extern volatile unsigned int aq_head;
+extern volatile unsigned int aq_tail;
+void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate) {
+    if (sb16_ready == 0 || length == 0 || length > 30720) { return; }
+    if (rate == 0) { rate = 11025; }
+    if (smp_ap_running == 1) {
+        if ((aq_head - aq_tail) >= AUDIO_QUEUE_SIZE) { return; }
+        unsigned int idx = aq_head % AUDIO_QUEUE_SIZE;
+        for (unsigned int i = 0; i < length; i++) {
+            audio_queue[idx].data[i] = src[i];
+        }
+        audio_queue[idx].length = length;
+        audio_queue[idx].sample_rate = rate;
+        audio_queue[idx].ready = 1;
+        aq_head++;
+    }
+    else {
+        for (unsigned int i = 0; i < length; i++) {
+            audio_buffer[2048 + i] = src[i];
+        }
+        sb16_hw_play(rate, length);
+    }
+}
 void play(unsigned int sample, unsigned int length) {
-    if (sb16_ready == 0 || length == 0 || length > 32768) {
+    if (sb16_ready == 0 || length == 0 || length > 30720) {
         return;
     }
     if (smp_ap_running == 1) {
-        sb_job_sample = sample;
-        sb_job_length = length;
-        sb_job_pending = 1;
+        sb16_enqueue_pcm(audio_buffer + 2048, length, sample);
     }
     else {
         sb16_hw_play(sample, length);

@@ -640,6 +640,7 @@ void serial_putchar(char c);
 void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
 int was_click = 0;
+void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);
 void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate);
 void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms);
 unsigned short get_bg_color(int y) {
@@ -1264,7 +1265,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                                 int env = 45 - (int)((i * 35) / len);
                                 phase += freq;
                                 int w = ((phase % rate) < (rate / 2)) ? env : -env;
-                                audio_buffer[i] = (unsigned char)(128 + w);
+                                audio_buffer[2048 + i] = (unsigned char)(128 + w);
                             }
                             play(rate, len);
                         }
@@ -1289,7 +1290,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                                 phase2 += f2;
                                 int w1 = ((phase1 % rate) < (rate / 2)) ? 35 : -35;
                                 int w2 = ((phase2 % rate) < (rate / 2)) ? 18 : -18;
-                                audio_buffer[i] = (unsigned char)(128 + w1 + w2);
+                                audio_buffer[2048 + i] = (unsigned char)(128 + w1 + w2);
                             }
                             play(rate, len);
                         }
@@ -1377,7 +1378,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                 int val = 128 + w1 + w2;
                 if (val < 0) { val = 0; }
                 if (val > 255) { val = 255; }
-                audio_buffer[i] = (unsigned char)val;
+                audio_buffer[2048 + i] = (unsigned char)val;
             }
             play(rate, len);
             sleep(1200);
@@ -1844,6 +1845,9 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     struct multiboot_info* mbi = (struct  multiboot_info*) multiboot_info_address;
     real_framebuffer = (unsigned short*)(unsigned long)mbi->framebuffer_addr;
     init_serial();
+    sleep(50);
+    init_smp();
+    sleep(50);
     init_mmu();
     if (init_sb16()) {
         serial_print("\nSound Blaster 16 initialized!\n");
@@ -1851,9 +1855,6 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     else {
         serial_print("\nSound Blaster 16 not found!\n");
     }
-    sleep(100);
-    init_smp();
-    sleep(100);
     serial_print("\nLoading EaxOS kernel...\n");
     _gfx_memory_backend = back_buffer;
     if (mbi->framebuffer_pitch > 0) { REAL_PITCH = mbi->framebuffer_pitch; }
@@ -2047,7 +2048,7 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
                 int val = 128 + w1 + w2;
                 if (val < 0) { val = 0; }
                 if (val > 255) { val = 255; }
-                audio_buffer[i] = (unsigned char)val;
+                audio_buffer[2048 + i] = (unsigned char)val;
             }
             play(rate, len);
             sleep(1200);
@@ -4525,7 +4526,7 @@ void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms) {
     if (sb16_ready == 0 || sound == 0) { return; }
     unsigned int rate = 11025;
     unsigned int len = (rate * ms) / 1000;
-    if (len > 32768) { len = 32768; }
+    if (len > 30720) { len = 30720; }
     if (len < 64) { len = 64; }
     unsigned int p1 = (freq1 > 0) ? (rate / freq1) : 0;
     unsigned int p2 = (freq2 > 0) ? (rate / freq2) : 0;
@@ -4549,20 +4550,14 @@ void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms) {
         }
         if (val < 0) { val = 0; }
         if (val > 255) { val = 255; }
-        audio_buffer[i] = (unsigned char)val;
+        audio_buffer[2048 + i] = (unsigned char)val;
     }
     play(rate, len);
 }
 void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate) {
-    if (sb16_ready == 0 || sound == 0 || len == 0) { return; }
-    if (len > 32768) { len = 32768; }
-    unsigned int dwords = len >> 2;
-    unsigned int* dst32 = (unsigned int*)audio_buffer;
-    unsigned int* src32 = (unsigned int*)data;
-    for (unsigned int i = 0; i < dwords; i++) {
-        dst32[i] = src32[i];
-    }
-    play(rate, len);
+    if (sb16_ready == 0 || sound == 0 || len == 0 || data == 0) { return; }
+    if (len > 30720) { len = 30720; }
+    sb16_enqueue_pcm(data, len, rate);
 }
 void no_sound() {
     unsigned char tmp = inb(0x61) & 0xFC;
