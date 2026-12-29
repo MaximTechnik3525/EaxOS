@@ -74,6 +74,7 @@ read -p "Enable Sound Blaster 16? (Y - SB16, N - PC Speaker): " USE_SB16
 SB16_OPT=""
 if [ "$USE_SB16" = "Y" ] || [ "$USE_SB16" = "y" ]; then
     SB16_OPT="-device sb16,audiodev=snd0"
+    echo "Sound Blaster 16 enabled!"
 fi
 echo "============================================="
 echo " EaxOS running in QEMU!"

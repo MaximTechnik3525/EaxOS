@@ -2028,8 +2028,7 @@ void kaleidoscope() {
             gfx_memory[y * x_render + x] = 0x0841;
         }
     }
-    print_string("Kaleidoscope: [C]-Clear, [Esc]-Exit", win2_x + 8, win2_y + 6, 0x0000);
-    print_string("Kaleidoscope: [C]-Clear, [Esc]-Exit", win2_x + 7, win2_y + 5, 0xFFFF);
+    str_shadow("Kaleidoscope: [C]-Clear, [ESC]-Exit", win2_x + 7, win2_y + 5, 0xFFFF);
     update_screen();
     int hue = 0;
     while (1) {
