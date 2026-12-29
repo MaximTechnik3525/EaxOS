@@ -2796,7 +2796,7 @@ void render_win() {
 			str_shadow("Help center", win2_x + 7, win2_y + 5, 0xFFFF);
             str_shadow("Navigation and window management", win2_x + 28, win2_y + 30, 0xFFFF);
 			str_shadow("[Mouse] - Move the cursor.", win2_x + 28, win2_y + 54, 0xFFFF);
-            str_shadow("[E] or [LMB] - Cursor click.", win2_x + 28, win2_y + 74, 0xFFFF);
+            str_shadow("[LMB] - Cursor click.", win2_x + 28, win2_y + 74, 0xFFFF);
 			str_shadow("[ESC] - Close the active window and redraw the desktop.", win2_x + 28, win2_y + 94, 0xFFFF);
             str_shadow("Hold [LMB] on a window's title to move it.", win2_x + 28, win2_y + 114, 0xFFFF);
 			str_shadow("Shift + [L] - Lock the current session (requires password).", win2_x + 28, win2_y + 134, 0xFFFF);
@@ -3643,10 +3643,9 @@ void cube_app() {
     cube_opened = 1;
     int ax = 0;
     int ay = 0;
-    int cube_size = 95;
+    int cube_size = 90;
     render_win();
-    print_string("3D engine. W/S - zoom, ESC - exit", win2_x + 8, win2_y + 6, 0x0000);
-    print_string("3D engine. W/S - zoom, ESC - exit", win2_x + 7, win2_y + 5, 0xFFFF);
+    str_shadow("3D engine. [W/S] - zoom, [ESC] - exit", win2_x + 7, win2_y + 5, 0xFFFF);
     while (1) {
         unsigned char status = inb(0x64);
         if (status & 0x01) {
