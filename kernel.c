@@ -2940,7 +2940,7 @@ void render_win() {
 			else {
 				str_shadow("Disk for read and write not found!", win2_x + 64, win2_y + 134, 0xF800);
 			}
-			str_shadow("OS: EaxOS 4.4 build 231612", win2_x + 28, win2_y + 154, 0xFFFF);
+			str_shadow("OS: EaxOS 4.4 build 241758", win2_x + 28, win2_y + 154, 0xFFFF);
 			int up_m = uptime_sec / 60;
 			int up_s = uptime_sec % 60;
 			char up_m_str[10];
@@ -4329,12 +4329,15 @@ void shutdown() {
     }
     sleep(700);
     }
-    outw(0xB004, 0x2000);
-    outw(0x604, 0x2000);
-    outw(0x4004, 0x3400);
-    outw(0x0B004, 0x2000);
+    unsigned short pm_ports[] = {0x0404, 0x1804, 0xE404, 0x0804, 0x0604, 0xB004, 0x4004};
+    unsigned short slp_vals[] = {0x2000, 0x3400, 0x3C00, 0x1C00};
+    for (int p = 0; p < 7; p++) {
+        for (int v = 0; v < 4; v++) {
+            outw(pm_ports[p], slp_vals[v]);
+            sleep(3);
+        }
+    }
     error("Power off failed: ACPI/APM power-off ports are unavailable!");
-    update_screen();
 }
 void reboot() {
     serial_print("\nRebooting...\n");
@@ -4387,7 +4390,6 @@ void reboot() {
     __asm__ __volatile__("lidt %0" : : "m" (idt_pointer));
     __asm__ __volatile__("int $0");
     error("CPU reset failed: port 0x64 and triple fault are unavailable!");
-    update_screen();
 }
 
 void error(char* err) {
