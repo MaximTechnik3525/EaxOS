@@ -79,9 +79,9 @@ void init_mmu() {
     unsigned int fb_dir_idx = fb_base >> 22;
     for (int k = 0; k < 2; k++) {
         for (int p = 0; p < 1024; p++) {
-            fb_page_table[k][p] = (fb_base + k * 0x400000 + p * 0x1000) | 3;
+            fb_page_table[k][p] = (fb_base + k * 0x400000 + p * 0x1000) | 0x13;
         }
-        page_directory[fb_dir_idx + k] = ((unsigned int)fb_page_table[k]) | 3;
+        page_directory[fb_dir_idx + k] = ((unsigned int)fb_page_table[k]) | 0x13;
     }
     unsigned int pf_addr = (unsigned int)isr14_stub;
     idt[14].base_lo = pf_addr & 0xFFFF;

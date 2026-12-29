@@ -5726,28 +5726,60 @@ void login_screen() {
     }
 
 void update_screen() {
-    if (night_light == 0) {
-        __asm__ __volatile__ (
-            "pushl %%esi\n\t"
-            "pushl %%edi\n\t"
-            "cld\n\t"
-            "rep movsl\n\t"
-            "popl %%edi\n\t"
-            "popl %%esi"
-            :
-            : "D"(real_framebuffer), "S"(back_buffer), "c"(460800)
-            : "memory"
-        );
+    if (REAL_BPP == 16 && REAL_PITCH == 2560) {
+        if (night_light == 0) {
+            __asm__ __volatile__ (
+                "pushl %%esi\n\t"
+                "pushl %%edi\n\t"
+                "cld\n\t"
+                "rep movsl\n\t"
+                "popl %%edi\n\t"
+                "popl %%esi"
+                :
+                : "D"(real_framebuffer), "S"(back_buffer), "c"(460800)
+                : "memory"
+            );
+        }
+        else {
+            unsigned int* src = (unsigned int*)back_buffer;
+            unsigned int* dst = (unsigned int*)real_framebuffer;
+            for (int i = 0; i < 460800; i++) {
+                unsigned int p = src[i];
+                unsigned int r = p & 0xF800F800;
+                unsigned int g = (p & 0x07C007C0) - ((p & 0x07000700) >> 3);
+                unsigned int b = (p >> 2) & 0x00070007;
+                dst[i] = r | (g & 0x07E007E0) | b;
+            }
+        }
+        return;
     }
-    else {
-        unsigned int* src = (unsigned int*)back_buffer;
-        unsigned int* dst = (unsigned int*)real_framebuffer;
-        for (int i = 0; i < 460800; i++) {
-            unsigned int p = src[i];
-            unsigned int r = p & 0xF800F800;
-            unsigned int g = (p & 0x07C007C0) - ((p & 0x07000700) >> 3);
-            unsigned int b = (p >> 2) & 0x00070007;
-            dst[i] = r | (g & 0x07E007E0) | b;
+    if (REAL_BPP == 32) {
+        unsigned char* fb_bytes = (unsigned char*)real_framebuffer;
+        unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (x_render * 4);
+        for (int y = 0; y < y_render; y++) {
+            unsigned int* dst_row = (unsigned int*)(fb_bytes + y * pitch);
+            unsigned short* src_row = &back_buffer[y * x_render];
+            for (int x = 0; x < x_render; x++) {
+                unsigned short c = src_row[x];
+                unsigned int r = ((c >> 11) & 0x1F) * 255 / 31;
+                unsigned int g = ((c >> 5) & 0x3F) * 255 / 63;
+                unsigned int b = (c & 0x1F) * 255 / 31;
+                if (night_light == 1) {
+                    g = (g * 7) >> 3;
+                    b >>= 1;
+                }
+                dst_row[x] = (r << 16) | (g << 8) | b;
+            }
+        }
+        return;
+    }
+    unsigned char* fb_bytes = (unsigned char*)real_framebuffer;
+    unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (x_render * 2);
+    for (int y = 0; y < y_render; y++) {
+        unsigned short* dst_row = (unsigned short*)(fb_bytes + y * pitch);
+        unsigned short* src_row = &back_buffer[y * x_render];
+        for (int x = 0; x < x_render; x++) {
+            dst_row[x] = src_row[x];
         }
     }
 }
