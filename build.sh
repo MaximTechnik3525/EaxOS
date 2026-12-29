@@ -1,7 +1,6 @@
 #!/bin/bash
 set -e
-
-echo "=== [1/4] Компиляция исходного кода EaxOS ==="
+echo "=== [1/4] Compiling EaxOS source code ==="
 nasm -f elf32 entry.asm -o entry.o
 gcc -m32 -c kernel.c -o kernel.o -std=gnu99 -ffreestanding -w
 gcc -m32 -c ata.c -o ata.o -std=gnu99 -ffreestanding -O2 -w
@@ -11,13 +10,13 @@ gcc -m32 -c sb16.c -o sb16.o -std=gnu99 -ffreestanding -O2 -w
 nasm -f elf32 ap_boot.asm -o ap_boot.o
 gcc -m32 -c smp.c -o smp.o -std=gnu99 -ffreestanding -O2 -w
 
-echo "=== [2/4] Линковка ядра и demo.elf ==="
+echo "=== [2/4] Linking kernel and demo.elf ==="
 ld -m elf_i386 --no-warn-rwx-segments -T linker.ld entry.o ap_boot.o kernel.o ata.o pci.o mmu.o sb16.o smp.o -o mykernel.bin
 
 gcc -m32 -c demo.c -o demo.o -std=gnu99 -ffreestanding -O2 -w
 ld -m elf_i386 --no-warn-rwx-segments -T app.ld demo.o -o demo.elf
 
-echo "=== [3/4] Компиляция порта DOOM (doom.elf) ==="
+echo "=== [3/4] Compiling DOOM port (doom.elf) ==="
 rm -f doom/i_main.c doom/w_file_posix.c doom/w_file_win32.c doom/i_allegromusic.c doom/i_allegrosound.c doom/i_sdlmusic.c doom/i_sdlsound.c
 rm -rf doom_obj
 mkdir -p doom_obj
@@ -28,7 +27,7 @@ done
 LIBGCC=$(gcc -m32 -print-libgcc-file-name)
 ld -m elf_i386 --no-warn-rwx-segments -T app.ld doom_obj/*.o "$LIBGCC" -o doom.elf
 
-echo "=== [4/4] Создание структуры и генерация загрузочного диска ==="
+echo "=== [4/4] Creating the structure and generating a boot disk ==="
 mkdir -p iso/boot/grub
 
 cp mykernel.bin iso/boot/
@@ -47,18 +46,14 @@ if loadfont /boot/grub/fonts/unicode.pf2 ; then
     local_video
     terminal_output gfxterm
 fi
-
 set timeout=3
 set default=0
 set gfxpayload=keep
-
 insmod part_msdos
 insmod fat
 insmod ext2
-
 set gfxmode=1280x720x16
 set gfxpayload=keep
-
 menuentry "EaxOS" {
     search --no-floppy --set=root --file /boot/mykernel.bin
     multiboot /boot/mykernel.bin
@@ -70,20 +65,18 @@ menuentry "EaxOS" {
 EOF
 
 grub-mkrescue -o eaxos.iso iso
-
 echo "============================================="
-echo " Сборка завершена успешно!"
-echo " EaxOS запускается в QEMU!"
-echo " Для отладки, следите за логами в терминале."
+echo " Build completed successfully!"
 echo "============================================="
-
 rm -f disk.img
 qemu-img create -f raw disk.img 10M
-read -p "Включить Sound Blaster 16? (1 - да, 0 - только PC Speaker): " USE_SB16
-
+read -p "Enable Sound Blaster 16? (Y - SB16, N - PC Speaker): " USE_SB16
 SB16_OPT=""
-if [ "$USE_SB16" = "1" ]; then
+if [ "$USE_SB16" = "Y" ] || [ "$USE_SB16" = "y" ]; then
     SB16_OPT="-device sb16,audiodev=snd0"
 fi
-
+echo "============================================="
+echo " EaxOS running in QEMU!"
+echo " For debugging, monitor the terminal logs."
+echo "============================================="
 qemu-system-i386 -enable-kvm -smp 2 -serial stdio -cdrom eaxos.iso -device ahci,id=ahci -drive id=sata0,file=disk.img,format=raw,if=none -device ide-hd,drive=sata0,bus=ahci.0 -m 256M -vga std -audiodev pa,id=snd0 -machine pc,pcspk-audiodev=snd0 $SB16_OPT -netdev user,id=net0 -device rtl8139,netdev=net0
