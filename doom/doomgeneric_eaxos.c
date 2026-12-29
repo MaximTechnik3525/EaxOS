@@ -21,35 +21,36 @@ static void I_EaxOS_Upd(void) {}
 static void I_EaxOS_Par(int c, int v, int s) { (void)c, (void)v, (void)s; }
 static boolean I_EaxOS_Play(int c) { (void)c; return false; }
 static int I_EaxOS_Start(sfxinfo_t *sfx, int ch, int vol, int sep) {
-    (void)vol; (void)sep;
-    if (!sys_api || !sfx || sfx->lumpnum < 0) {
-        return -1;
-    }
-    int len = W_LumpLength(sfx->lumpnum);
-    const unsigned char* d = (const unsigned char*)W_CacheLumpNum(sfx->lumpnum, 1);
-    if (!d || len <= 8) return -1;
-    if (d[0] == 0 && d[1] == 0) {
-        int count = d[2] | (d[3] << 8);
-        if (count > len - 4) count = len - 4;
-        int step = (count > 12) ? (count / 12) : 1;
-        for (int i = 0; i < count; i += step) {
-            unsigned char t = d[4 + i];
-            if (t == 0) sys_api->no_sound();
-            else sys_api->play_sound(140 + t * 32);
-            sys_api->sleep(2);
-        }
-    } else if (d[0] == 3 && d[1] == 0) {
-        unsigned int rate = d[2] | (d[3] << 8);
-        unsigned int dmx_len = d[4] | (d[5] << 8) | (d[6] << 16) | (d[7] << 24);
-        if (dmx_len > (unsigned int)(len - 8)) { dmx_len = len - 8; }
-        if (rate == 0) {
-            rate = 11025;
-        }
-        if (sys_api->play_pcm && dmx_len > 32) {
-            sys_api->play_pcm((unsigned char*)(d + 24), dmx_len - 32, rate);
-        }
-    }
-    return ch;
+    (void)sfx; (void)ch; (void)vol; (void)sep;
+    return - 1;
+    // if (!sys_api || !sfx || sfx->lumpnum < 0) {
+    //     return -1;
+    // }
+    // int len = W_LumpLength(sfx->lumpnum);
+    // const unsigned char* d = (const unsigned char*)W_CacheLumpNum(sfx->lumpnum, 1);
+    // if (!d || len <= 8) return -1;
+    // if (d[0] == 0 && d[1] == 0) {
+    //     int count = d[2] | (d[3] << 8);
+    //     if (count > len - 4) count = len - 4;
+    //     int step = (count > 12) ? (count / 12) : 1;
+    //     for (int i = 0; i < count; i += step) {
+    //         unsigned char t = d[4 + i];
+    //         if (t == 0) sys_api->no_sound();
+    //         else sys_api->play_sound(140 + t * 32);
+    //         sys_api->sleep(2);
+    //     }
+    // } else if (d[0] == 3 && d[1] == 0) {
+    //     unsigned int rate = d[2] | (d[3] << 8);
+    //     unsigned int dmx_len = d[4] | (d[5] << 8) | (d[6] << 16) | (d[7] << 24);
+    //     if (dmx_len > (unsigned int)(len - 8)) { dmx_len = len - 8; }
+    //     if (rate == 0) {
+    //         rate = 11025;
+    //     }
+    //     if (sys_api->play_pcm && dmx_len > 32) {
+    //         sys_api->play_pcm((unsigned char*)(d + 24), dmx_len - 32, rate);
+    //     }
+    // }
+    // return ch;
 }
 sound_module_t eaxos_pcspeaker_module = {
     eaxos_devs, 2, I_EaxOS_Init, I_EaxOS_Shut, I_EaxOS_Lump,
@@ -80,8 +81,8 @@ void DG_DrawFrame() {
         }
     }
     sys_api->update_screen();
-    sys_api->sleep(23);
-    ticks_ms += 25;
+    sys_api->sleep(14);
+    ticks_ms += 18;
 }
 void DG_SleepMs(uint32_t ms) {
     sys_api->sleep(ms);
@@ -115,6 +116,49 @@ static unsigned char scancode_to_doom(unsigned char sc) {
         default: return 0;
     }
 }
+static unsigned char sfx_buf[4096];
+static void play_doom_shot() {
+    if (!sys_api || !sys_api->play_pcm) { return; }
+    unsigned int rate = 11025;
+    unsigned int len = 2000;
+    unsigned rng = 0x12345678;
+    unsigned int phase = 0;
+    for (unsigned int i = 0; i < len; i++) {
+        rng = rng * 1103515245 + 12345;
+        int noise = ((int)((rng >> 16) & 0xFF)) - 128;
+        unsigned int freq = 550 - (i * 480) / len;
+        phase += freq;
+        int punch = ((phase % rate) < (rate / 2)) ? 60 : -60;
+        int env = 100 - (int)((i * 95) / len);
+        int val = 128 + (((noise + punch) * env) >> 7);
+        if (val < 0) { val = 0; }
+        if (val > 255) { val = 255; }
+        sfx_buf[i] = (unsigned char)val;
+    }
+    sys_api->play_pcm(sfx_buf, len, rate);
+}
+static void play_doom_door() {
+    if (!sys_api || !sys_api->play_pcm) { return; }
+    unsigned int rate = 11025;
+    unsigned int len = 3000;
+    unsigned int phase1 = 0;
+    unsigned int phase2 = 0;
+    for (unsigned int i = 0; i < len; i++) {
+        unsigned int freq = 95 + (i * 35) / len;
+        phase1 += freq;
+        phase2 += freq * 3;
+        int w1 = ((phase1 % rate) < (rate / 2)) ? 32 : -32;
+        int w2 = ((phase2 % rate) < (rate / 2)) ? 14 : -14;
+        int clunk = (i < 350 || i > 3450) ? (((i % 40) < 20) ? 25 : -25) : 0;
+        int val = 128 + w1 + w2 + clunk;
+        if (val < 0) { val = 0; }
+        if (val > 255) { val = 255; }
+        sfx_buf[i] = (unsigned char)val;
+    }
+    sys_api->play_pcm(sfx_buf, len, rate);
+}
+static int ctrl_held = 0;
+static int space_held = 0;
 int DG_GetKey(int* pressed, unsigned char* doomKey) {
     unsigned char status = sys_api->inb(0x64);
     if (status & 0x01) {
@@ -129,6 +173,18 @@ int DG_GetKey(int* pressed, unsigned char* doomKey) {
         }
         int is_pressed = (sc < 0x80) ? 1 : 0;
         unsigned char clean_sc = sc & 0x7F;
+        if (clean_sc == 0x1D) {
+            if (is_pressed && !ctrl_held) {
+                play_doom_shot();
+            }
+           ctrl_held = is_pressed;
+        }
+        else if (clean_sc == 0x39) {
+            if (is_pressed && !space_held) {
+                play_doom_door();
+            }
+            space_held = is_pressed;
+        }
         unsigned char dk = scancode_to_doom(clean_sc);
         if (dk != 0) {
             *pressed = is_pressed;
