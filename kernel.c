@@ -1020,24 +1020,6 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                 if (scan_code < 0x80 && w_mode == 0 && drag != 2) { // KEYBOARD CLICKS
                     timer = 0;
                     char ascii_char = scan_code_to_ascii(scan_code);
-                    if (menuOpened == 0 && show_box == 0 && pos_x <= 25 && pos_y >= 695 && drag == 0) {
-                        show_box = 1;
-                        for (int y = 670; y < 690; y++) {
-                            for (int x = 20; x < 70; x++) {
-                                if (((x + y) & 1) == 0) {
-                                    gfx_memory[y * x_render + x] = 0x31A6;
-                                }
-                            }
-                        }
-                        print_string("Menu", 33, 677, 0x0000);
-                        print_string("Menu", 32, 676, 0xFFFF);
-                    }
-                    else if (pos_x > 25 || pos_y < 695 && drag == 0 || ascii_char == 'e') {
-                        if (show_box == 1) {
-                            show_box = 0;
-                            draw_window();
-                        }
-                    }
                     if (ascii_char == '1' && power_opened == 1) {
                         shutdown();
                         power_opened = 0;
