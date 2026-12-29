@@ -1845,10 +1845,9 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     struct multiboot_info* mbi = (struct  multiboot_info*) multiboot_info_address;
     real_framebuffer = (unsigned short*)(unsigned long)mbi->framebuffer_addr;
     init_serial();
-    sleep(50);
+    init_mmu();
     init_smp();
     sleep(50);
-    init_mmu();
     if (init_sb16()) {
         serial_print("\nSound Blaster 16 initialized!\n");
     }
