@@ -3,7 +3,7 @@ void error(char* err);
 void int_hex(unsigned int num, char* str);
 unsigned int page_directory[1024] __attribute__((aligned(4096)));
 unsigned int first_page_tables[32][1024] __attribute__((aligned(4096)));
-unsigned int fb_page_table[2][1024] __attribute__((aligned(4096)));
+unsigned int fb_page_table[4][1024] __attribute__((aligned(4096)));
 int mmu_enabled = 0;
 void serial_putchar(char c);
 void serial_print(char* str);
@@ -77,7 +77,7 @@ void init_mmu() {
     }
     unsigned int fb_base = ((unsigned int)real_framebuffer) & 0xFFC00000;
     unsigned int fb_dir_idx = fb_base >> 22;
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < 4; k++) {
         for (int p = 0; p < 1024; p++) {
             fb_page_table[k][p] = (fb_base + k * 0x400000 + p * 0x1000) | 0x13;
         }

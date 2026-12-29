@@ -77,11 +77,9 @@ void shutdown();
 char scan_code_to_ascii(unsigned char scan_code);
 unsigned short* _gfx_memory_backend;
 unsigned int REAL_PITCH = 2560;
-#define gfx_memory_safe(y, x) _gfx_memory_backend[(y) * REAL_PITCH + (x)]
 #define gfx_memory _gfx_memory_backend
 unsigned short back_buffer[921600];
 void draw_cursor(int mouse_x, int mouse_y);
-void get_cpu(char* buffer);
 void draw_window();
 void wait_mouse(unsigned char type);
 void init_mouse();
@@ -592,9 +590,10 @@ int glitch = 0;
 int glitch_speed = 12345; 
 int is_moving = 0;
 void get_cpu(char* buffer);
-void net_app();
 unsigned short rgb565(int r, int g, int b);
 unsigned char REAL_BPP = 16;
+unsigned int REAL_W = 1280;
+unsigned int REAL_H = 720;
 int was_ee = 0;
 int sound = 1;
 int synth_opened = 0;
@@ -936,7 +935,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         }
                         if (pos_x >= 0 && pos_x <= 250 && pos_y > 520 && pos_y <= 540 && menuOpened == 1)  {
                             menuOpened = 0;
-                            pos_x = 0; pos_y = 0; // (в блоке клавиатуры этих двух строк нет — не страшно)
+                            pos_x = 0; pos_y = 0;
                             glitch = 1;
                             draw_window();
                             glitchvoid();
@@ -1121,119 +1120,6 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                             ftext2[i] = '\0';
                         }
                         login_screen();
-                    }
-                    if (ascii_char == 'U' && pos_y > 12) {
-                        if (tail == 0) { prev_cursor(); }
-                        pos_y -= 10;
-                        draw_cursor(pos_x, pos_y);
-                    }
-                    if (ascii_char == 'D' && pos_y < 708) {
-                        if (tail == 0) { prev_cursor(); }
-                        pos_y += 10;
-                        draw_cursor(pos_x, pos_y);
-                    }
-                    if (ascii_char == 'R' && pos_x < 1268) {
-                        if (tail == 0) { prev_cursor(); }
-                        pos_x += 10;
-                        draw_cursor(pos_x, pos_y);
-                    }
-                    if (ascii_char == 'L' && pos_x > 12) {
-                        if (tail == 0) { prev_cursor(); }
-                        pos_x -= 10;
-                        draw_cursor(pos_x, pos_y);
-                    }
-                    if (ascii_char == 'e' && is_moving == 0) {
-                        if (pos_x <= 25 && pos_y >= 695)  {
-                            if (menuOpened == 0 && drag == 0) {
-                                draw_menu();
-                            }
-                            else if (drag == 0 && menuOpened == 1) {
-                                menuOpened = 0;
-                                draw_window();
-                            }
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y >= 350 && pos_y < 380 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            help();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 380 && pos_y <= 400 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            cpu_win();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 400 && pos_y <= 420 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            filew();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 420 && pos_y <= 440 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            open_explorer();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 440 && pos_y <= 460 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            pong();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 460 && pos_y <= 480 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            power();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 480 && pos_y <= 500 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            pass();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 500 && pos_y <= 520 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            control_panel();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 520 && pos_y <= 540 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            pos_x = 0; pos_y = 0;
-                            glitch = 1;
-                            draw_window();
-                            glitchvoid();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 540 && pos_y <= 560 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            cube_app();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 560 && pos_y <= 580 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            net_app();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 580 && pos_y <= 600 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            synth_app();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 600 && pos_y <= 620 && menuOpened == 1 && doom_elf_addr != 0)  {
-                            menuOpened = 0;
-                            draw_window();
-                            load_elf(doom_elf_addr);
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 620 && pos_y <= 640 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            disk_scanner();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 640 && pos_y <= 660 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            calc();
-                        }
-                        if (pos_x >= 0 && pos_x <= 250 && pos_y > 660 && pos_y <= 680 && menuOpened == 1)  {
-                            menuOpened = 0;
-                            draw_window();
-                            kaleidoscope();
-                        }
                     }
                     if (ascii_char >= '0' && ascii_char <= '9' && synth_opened == 1 && was_click == 0) {
                         int n = (ascii_char == '0') ? 10 : (ascii_char - '0');
@@ -1858,8 +1744,8 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     _gfx_memory_backend = back_buffer;
     if (mbi->framebuffer_pitch > 0) { REAL_PITCH = mbi->framebuffer_pitch; }
     if (mbi->framebuffer_bpp > 0) { REAL_BPP = mbi->framebuffer_bpp; }
-    unsigned short width = mbi->framebuffer_width;
-    unsigned short height = mbi->framebuffer_height;
+    if (mbi->framebuffer_width > 0) { REAL_W = mbi->framebuffer_width; }
+    if (mbi->framebuffer_height > 0) { REAL_H = mbi->framebuffer_height; }
     ram_mb = ((mbi->mem_upper + 1023) / 1024) + 1;
     if (mbi->flags & (1 << 9)) {
         bootloader = (char*)(unsigned long)mbi->boot_loader_name;
@@ -2222,7 +2108,6 @@ int parse_number(char** stream) {
 int user_x = 0;
 int user_y = 0;
 int user_z = 0;
-int was_screen = 0;
 unsigned short script_col = 0x0000;
 int load_elf(char* file_buffer) {
     serial_print("\nLoading ELF...\n");
@@ -4283,10 +4168,9 @@ void sleep(unsigned int ms) {
     }
 }
 void outw(unsigned short port, unsigned short val) { __asm__ volatile("outw %0, %1" : : "a"(val), "Nd"(port)); }
-void shutdown() {
-    serial_print("\nShutting down...\n");
-    drag = 2;
-    no_sound();
+void power_screen(char* text, char* log) {
+    drag = 2; no_sound();
+    serial_print(log);
     if (so_screen == 1) {
     for (int y = 0; y < y_render; y++) {
         int row_offset = (y << 10) + (y << 8);
@@ -4316,8 +4200,7 @@ void shutdown() {
             if (y == 385 || y == 405) { gfx_memory[y * x_render + x] = 0xFF9E; }
         }
     }
-    print_string("EaxOS is shutting down...", 576, 421, 0x0000);
-    print_string("EaxOS is shutting down...", 575, 420, 0xF800);
+    str_shadow(text, 575, 420, 0xF800);
     update_screen();
     sleep(100);
     update_screen();
@@ -4329,6 +4212,9 @@ void shutdown() {
     }
     sleep(700);
     }
+}
+void shutdown() {
+    power_screen("EaxOS is shutting down...", "\nOS is shutting down...\n");
     unsigned short pm_ports[] = {0x0404, 0x1804, 0xE404, 0x0804, 0x0604, 0xB004, 0x4004};
     unsigned short slp_vals[] = {0x2000, 0x3400, 0x3C00, 0x1C00};
     for (int p = 0; p < 7; p++) {
@@ -4340,51 +4226,7 @@ void shutdown() {
     error("Power off failed: ACPI/APM power-off ports are unavailable!");
 }
 void reboot() {
-    serial_print("\nRebooting...\n");
-    drag = 2;
-    no_sound();
-    if (so_screen == 1) {
-    for (int y = 0; y < y_render; y++) {
-        int row_offset = (y << 10) + (y << 8);
-        for (int x = 0; x < x_render; x++) {
-            unsigned short row_color2 = rgb565(y / 100, y / 45, y / 85);
-            gfx_memory[row_offset + x] = row_color2;
-        }
-    }
-    for (int y = 0; y < 720; y++) {
-        for (int x = 0; x < 1280; x++) {
-            if (((x + y) & 1) == 0) {
-                gfx_memory[y * x_render + x] = 0x10A2;
-            }
-            else { continue; }
-        }
-    }
-    for (int y = 0; y < 720; y++) {
-        for (int x = 0; x < 1280; x++) {
-            if (((x + y) & 1) == 0) {
-                if (y >= 386 && y < 392) {
-                gfx_memory[y * x_render + x] = 0xF800;
-            }
-            else if (y >= 392 && y <= 404) {
-                gfx_memory[y * x_render + x] = 0x5000;
-            }
-            }
-            if (y == 385 || y == 405) { gfx_memory[y * x_render + x] = 0xFF9E; }
-        }
-    }
-    print_string("EaxOS is rebooting...", 581, 421, 0x0000);
-    print_string("EaxOS is rebooting...", 580, 420, 0xF800);
-    update_screen();
-    sleep(100);
-    update_screen();
-    if (sound == 1 && sb16_ready == 1) {
-        sb16play(600, 900, 140); sleep(140);
-        sb16play(400, 600, 140); sleep(140);
-        sb16play(200, 300, 140); sleep(140);
-        sb16play(100, 50, 350); sleep(350);
-    }
-    sleep(700);
-    }
+    power_screen("  EaxOS is rebooting...", "\nOS is rebooting...\n");
     outb(0x64, 0xFE);
     volatile unsigned long long idt_pointer = 0;
     __asm__ __volatile__("lidt %0" : : "m" (idt_pointer));
@@ -5728,7 +5570,7 @@ void login_screen() {
     }
 
 void update_screen() {
-    if (REAL_BPP == 16 && REAL_PITCH == 2560) {
+    if (REAL_BPP == 16 && REAL_PITCH == 2560 && REAL_W == 1280 && REAL_H == 720) {
         if (night_light == 0) {
             __asm__ __volatile__ (
                 "pushl %%esi\n\t"
@@ -5755,14 +5597,25 @@ void update_screen() {
         }
         return;
     }
+    unsigned char* fb_bytes = (unsigned char*)real_framebuffer;
+    unsigned int dst_w = (REAL_W > 0) ? REAL_W : x_render;
+    unsigned int dst_h = (REAL_H > 0) ? REAL_H : y_render;
     if (REAL_BPP == 32) {
-        unsigned char* fb_bytes = (unsigned char*)real_framebuffer;
-        unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (x_render * 4);
-        for (int y = 0; y < y_render; y++) {
+        unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (dst_w * 4);
+        static unsigned short map_x[4096];
+        static unsigned int last_map_w = 0;
+        if (last_map_w != dst_w && dst_w <= 4096) {
+            for (unsigned int x = 0; x < dst_w; x++) {
+                map_x[x] = (unsigned short)((x * x_render) / dst_w);
+            }
+            last_map_w = dst_w;
+        }
+        for (int y = 0; y < dst_h; y++) {
+            unsigned int src_y = (y * y_render) / dst_h;
             unsigned int* dst_row = (unsigned int*)(fb_bytes + y * pitch);
-            unsigned short* src_row = &back_buffer[y * x_render];
-            for (int x = 0; x < x_render; x++) {
-                unsigned short c = src_row[x];
+            unsigned short* src_row = &back_buffer[src_y * x_render];
+            for (int x = 0; x < dst_w; x++) {
+                unsigned short c = src_row[map_x[x]];
                 unsigned int r = ((c >> 11) & 0x1F) * 255 / 31;
                 unsigned int g = ((c >> 5) & 0x3F) * 255 / 63;
                 unsigned int b = (c & 0x1F) * 255 / 31;
@@ -5775,13 +5628,14 @@ void update_screen() {
         }
         return;
     }
-    unsigned char* fb_bytes = (unsigned char*)real_framebuffer;
-    unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (x_render * 2);
-    for (int y = 0; y < y_render; y++) {
+    unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (dst_w * 2);
+    for (int y = 0; y < dst_h; y++) {
+        unsigned int src_y = (y * y_render) / dst_h;
         unsigned short* dst_row = (unsigned short*)(fb_bytes + y * pitch);
-        unsigned short* src_row = &back_buffer[y * x_render];
-        for (int x = 0; x < x_render; x++) {
-            dst_row[x] = src_row[x];
+        unsigned short* src_row = &back_buffer[src_y * x_render];
+        for (int x = 0; x < dst_w; x++) {
+            unsigned int src_x = (x * x_render) / dst_w;
+            dst_row[x] = src_row[src_x];
         }
     }
 }
