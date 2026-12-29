@@ -16,10 +16,10 @@ If you want to quickly test **EaxOS** without flashing a USB drive, you can run 
 
 To test **EaxOS** on a real PC, make sure your hardware meets the following requirements:
 * **BIOS:** UEFI must be set to **Legacy / CSM** mode (pure UEFI is not supported yet).
-* **Graphics:** VBE-compatible GPU supporting **1280×720 (16-bit color)**.
-* **Storage (Optional):** A **SATA (AHCI)** or **IDE / ATA** compatible drive is required for `maxFS3` file storage and settings persistence.
-* **Peripherals:** A physical **PS/2 mouse** (or USB mouse with BIOS PS/2 emulation) is highly recommended.
-* **Audio & Network (Optional):** A built-in **PC Speaker** for system alerts/synthesizer, and a **Realtek RTL8139** network card for ICMP ping diagnostics.
+* **Graphics:** VBE-compatible GPU supporting **1280×720** (or higher native resolutions with automatic scaling, **16-bit or 32-bit color**).
+* **Storage (Optional):** A **SATA (AHCI)** or **IDE / ATA** compatible drive is required for `EaxFS4` file storage and settings persistence.
+* **Peripherals:** A physical **PS/2 mouse** or a **USB mouse with Legacy USB Support (PS/2 emulation) enabled in BIOS/UEFI** is required for cursor control (keyboard cursor navigation has been removed).
+* **Audio & Network (Optional):** A **Sound Blaster 16 (SB16)** compatible audio card or a built-in **PC Speaker** for sound/DOOM/synthesizer, and a **Realtek RTL8139** network card for ICMP ping diagnostics.
 
 ### Installation Steps:
 1. Download the `eaxos.iso` image from the latest release or commit *(note: raw commits are work-in-progress builds and may contain bugs or unfinished features)*.
