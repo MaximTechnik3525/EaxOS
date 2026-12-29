@@ -62,10 +62,10 @@ void DG_Init() {
 }
 void DG_DrawFrame() {
     if (!DG_ScreenBuffer || !sys_api) { return; }
-    int offset_y = 60;
+    int offset_y = 40;
     for (int y = 0; y < DOOMGENERIC_RESY; y++) {
-        int dst_y1 = offset_y + (y * 3) / 2;
-        int dst_y2 = offset_y + ((y + 1) * 3) / 2;
+        int dst_y1 = offset_y + (y * 17) / 10;
+        int dst_y2 = offset_y + ((y + 1) * 17) / 10;
         if (dst_y2 > sys_api->screen_h) { dst_y2 = sys_api->screen_h; }
         for (int x = 0; x < DOOMGENERIC_RESX; x++) {
             unsigned int pixel = DG_ScreenBuffer[y * DOOMGENERIC_RESX + x];
@@ -81,8 +81,8 @@ void DG_DrawFrame() {
         }
     }
     sys_api->update_screen();
-    sys_api->sleep(14);
-    ticks_ms += 18;
+    sys_api->sleep(12);
+    ticks_ms += 16;
 }
 void DG_SleepMs(uint32_t ms) {
     sys_api->sleep(ms);
@@ -120,7 +120,7 @@ static unsigned char sfx_buf[4096];
 static void play_doom_shot() {
     if (!sys_api || !sys_api->play_pcm) { return; }
     unsigned int rate = 11025;
-    unsigned int len = 2000;
+    unsigned int len = 1800;
     unsigned rng = 0x12345678;
     unsigned int phase = 0;
     for (unsigned int i = 0; i < len; i++) {
@@ -140,7 +140,7 @@ static void play_doom_shot() {
 static void play_doom_door() {
     if (!sys_api || !sys_api->play_pcm) { return; }
     unsigned int rate = 11025;
-    unsigned int len = 3000;
+    unsigned int len = 2800;
     unsigned int phase1 = 0;
     unsigned int phase2 = 0;
     for (unsigned int i = 0; i < len; i++) {
@@ -159,40 +159,67 @@ static void play_doom_door() {
 }
 static int ctrl_held = 0;
 static int space_held = 0;
+#include "d_event.h"
+static unsigned char mouse_pkt[3];
+static int mouse_idx = 0;
 int DG_GetKey(int* pressed, unsigned char* doomKey) {
-    unsigned char status = sys_api->inb(0x64);
-    if (status & 0x01) {
+    while (1) {
+        unsigned char status = sys_api->inb(0x64);
+        if ((status & 0x01) == 0) {
+            return 0;
+        }
+        unsigned char data = sys_api->inb(0x60);
         if (status & 0x20) {
-            sys_api->inb(0x60);
-            return 0;
-        }
-        unsigned char sc = sys_api->inb(0x60);
-        if (sc == 0x58) {
-            doom_running = 0;
-            return 0;
-        }
-        int is_pressed = (sc < 0x80) ? 1 : 0;
-        unsigned char clean_sc = sc & 0x7F;
-        if (clean_sc == 0x1D) {
-            if (is_pressed && !ctrl_held) {
-                play_doom_shot();
+            if (mouse_idx == 0 && (data & 0x08) == 0) {
+                continue;
             }
-           ctrl_held = is_pressed;
-        }
-        else if (clean_sc == 0x39) {
-            if (is_pressed && !space_held) {
-                play_doom_door();
+            mouse_pkt[mouse_idx++] = data;
+            if (mouse_idx == 3) {
+                mouse_idx = 0;
+                unsigned char p0 = mouse_pkt[0];
+                if (p0 & 0xC0) {
+                    continue;
+                }
+                int dx = mouse_pkt[1];
+                int dy = mouse_pkt[2];
+                if (p0 & 0x10) { dx |= 0xFFFFFF00; }
+                if (p0 & 0x20) { dy |= 0xFFFFFF00; }
+                static int prev_lmb = 0;
+                int lmb = p0 & 0x01;
+                if (lmb && !prev_lmb) {
+                    play_doom_shot();
+                }
+                prev_lmb = lmb;
+                event_t ev;
+                ev.type = ev_mouse;
+                ev.data1 = p0 & 0x07;
+                ev.data2 = dx * 4;
+                ev.data3 = 0;
+                D_PostEvent(&ev);
             }
-            space_held = is_pressed;
-        }
-        unsigned char dk = scancode_to_doom(clean_sc);
-        if (dk != 0) {
-            *pressed = is_pressed;
-            *doomKey = dk;
-            return 1;
+        } else {
+            if (data == 0x58) {
+                doom_running = 0;
+                return 0;
+            }
+            int is_pressed = (data < 0x80) ? 1 : 0;
+            unsigned char clean_sc = data & 0x7F;
+            if (clean_sc == 0x1D) {
+                if (is_pressed && !ctrl_held) { play_doom_shot(); }
+                ctrl_held = is_pressed;
+            }
+            else if (clean_sc == 0x39) {
+                if (is_pressed && !space_held) { play_doom_door(); }
+                space_held = is_pressed;
+            }
+            unsigned char dk = scancode_to_doom(clean_sc);
+            if (dk != 0) {
+                *pressed = is_pressed;
+                *doomKey = dk;
+                return 1;
+            }
         }
     }
-    return 0;
 }
 void DG_SetWindowTitle(const char* title) { (void)title; }
 static unsigned char* heap_ptr = (unsigned char*)0x4000000;
@@ -346,8 +373,15 @@ int vfprintf(FILE* stream, const char* fmt, va_list ap) {
 void _start(eaxos_api_t* api) {
     sys_api = api;
     heap_ptr = (unsigned char*)0x4000000;
-    api->print_string("Loading DOOM (Shareware)...", 1107, 20, 0xF800);
-    api->print_string("Controls: [WASD/ARROWS] - Move, [CTRL] - Fire, [SPACE] - Use, [1-7] - Change weapon, [F12] - Exit to EaxOS.", 20, 40, 0xFFFF);
+    for (int y = 0; y < 40; y++) {
+        for (int x = 0; x < sys_api->screen_w; x++) {
+            sys_api->back_buffer[y * sys_api->screen_w + x] = 0x10A2;
+        }
+    }
+    api->print_string("Loading DOOM (Shareware)...", 9, 9, 0x0000);
+    api->print_string("Loading DOOM (Shareware)...", 10, 10, 0xF800);
+    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [F12] - Exit to EaxOS.", 9, 24, 0x0000);
+    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [F12] - Exit to EaxOS.", 10, 25, 0x07FF);
     api->update_screen();
         char dbg[64];
     extern int snprintf(char* str, size_t size, const char* format, ...);
