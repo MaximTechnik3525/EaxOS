@@ -560,7 +560,7 @@ int menuOpened = 0;
 int show_box = 0;
 int mouse_speed = 2;
 int cursor_speed_counter = 2;
-int scr = 0;
+int scr = 1;
 int shift = 0;
 int busy = 0;
 int win2_x = 160;
@@ -724,6 +724,13 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
     unsigned char packet[3];
     int pkt_idx = 0;
     while(1) {
+        int scr_timer = 0;
+        if (system_delay == 0) { //screensaver timer
+            scr_timer = 240000;
+        }
+        else {
+            scr_timer = 240000 / system_delay;
+        }
         int need_redraw = 0;
         if (glitch == 1) { //glitch effect
             glitchvoid();
@@ -741,15 +748,14 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             draw_cursor(pos_x, pos_y);
             need_redraw = 1;
         }
-        if (drag == 0 && menuOpened == 0) { //screensaver
+        if (scr == 1 && drag == 0 && menuOpened == 0) { //screensaver
             timer++;
         }
-        if (timer >= 120000 && scr == 1 && menuOpened == 0) {
+        if (timer >= scr_timer && scr == 1 && menuOpened == 0) {
+            timer = 0;
             screensaver();
         }
-        else if (timer >= 120000 && scr == 0) {
-            timer = 0;
-        }
+        if (timer >= scr_timer) { timer = 0; }
         outb(0x70, 0x0A); //time actions
         if ((inb(0x71) & 0x80) == 0) {
             unsigned char raw_min = read_rtc_register(0x02);
