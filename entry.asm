@@ -14,7 +14,7 @@ align 4
     dd 0
     dd 1280
     dd 720
-    dd 16
+    dd 32
 section .text
 global _start
     mov esp, stack_space

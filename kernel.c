@@ -2856,6 +2856,19 @@ void render_win() {
             else {
                 str_shadow("Single-core mode", win2_x + 260, win2_y + 74, 0x07E0);
             }
+            char vw_s[12], vh_s[12], vb_s[12], vp_s[12];
+            int_str((int)REAL_W, vw_s);
+            int_str((int)REAL_H, vh_s);
+            int_str((int)REAL_BPP, vb_s);
+            int_str((int)REAL_PITCH, vp_s);
+            str_shadow("Video:", win2_x + 380, win2_y + 114, 0xFFFF);
+            str_shadow(vw_s, win2_x + 425, win2_y + 114, 0x07FF);
+            str_shadow("x", win2_x + 455, win2_y + 114, 0xFFFF);
+            str_shadow(vh_s, win2_x + 465, win2_y + 114, 0x07FF);
+            str_shadow("bpp:", win2_x + 500, win2_y + 114, 0xFFFF);
+            str_shadow(vb_s, win2_x + 530, win2_y + 114, 0x07E0);
+            str_shadow("pitch:", win2_x + 555, win2_y + 114, 0xFFFF);
+            str_shadow(vp_s, win2_x + 595, win2_y + 114, 0xFFE0);
 			str_shadow(cpu_name, win2_x + 88, win2_y + 54, 0xFF9E);
 			str_shadow("Total RAM (MB):", win2_x + 28, win2_y + 74, 0xFFFF);
 			str_shadow(ram, win2_x + 124, win2_y + 74, 0xFF9E);
@@ -5690,6 +5703,44 @@ void update_screen() {
     unsigned char* fb_bytes = (unsigned char*)real_framebuffer;
     unsigned int dst_w = (REAL_W > 0) ? REAL_W : x_render;
     unsigned int dst_h = (REAL_H > 0) ? REAL_H : y_render;
+    if (REAL_BPP == 24) {
+    unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (dst_w * 3);
+    static unsigned short map_x24[4096];
+    static unsigned int last_map_w24 = 0;
+    if (last_map_w24 != dst_w && dst_w <= 4096) {
+        for (unsigned int x = 0; x < dst_w; x++) {
+            map_x24[x] = (unsigned short)((x * x_render) / dst_w);
+        }
+        last_map_w24 = dst_w;
+    }
+    static unsigned char line_buf24[4096 * 3];
+    unsigned int prev_src_y24 = 0xFFFFFFFF;
+    for (unsigned int y = 0; y < dst_h; y++) {
+        unsigned src_y = (y * y_render) / dst_h;
+        unsigned char* dst_row = fb_bytes + y * pitch;
+        if (src_y != prev_src_y24) {
+            unsigned short* src_row = &back_buffer[src_y * x_render];
+            for (unsigned int x = 0; x < dst_w; x++) {
+                unsigned short c = src_row[map_x24[x]];
+                unsigned int r = ((c >> 8) & 0xF8) | ((c >> 13) & 0x07);
+                unsigned int g = ((c >> 3) & 0xFC) | ((c >> 9) & 0x03);
+                unsigned int b = ((c << 3) & 0xF8) | ((c >> 2) & 0x07);
+                if (night_light == 1) {
+                    g = (g * 7) >> 3;
+                    b >>= 1;
+                }
+                line_buf24[x * 3 + 0] = (unsigned char)b;
+                line_buf24[x * 3 + 1] = (unsigned char)g;
+                line_buf24[x * 3 + 2] = (unsigned char)r;
+            }
+            prev_src_y24 = src_y;
+        }
+        for (unsigned int i = 0; i < dst_w * 3; i++) {
+            dst_row[i] = line_buf24[i];
+        }
+    }
+    return;
+    }
     if (REAL_BPP == 32) {
         unsigned int pitch = (REAL_PITCH > 0) ? REAL_PITCH : (dst_w * 4);
         static unsigned short map_x[4096];
@@ -5705,13 +5756,24 @@ void update_screen() {
         for (int y = 0; y < dst_h; y++) {
             unsigned int src_y = (y * y_render) / dst_h;
             unsigned int* dst_row = (unsigned int*)(fb_bytes + y * pitch);
-            if (src_y != prev_src_y) { 
+            if (src_y != prev_src_y) {
                 unsigned short* src_row = &back_buffer[src_y * x_render];
+                int downscale = (dst_w < (unsigned int)x_render) ? 1 : 0;
                 for (int x = 0; x < dst_w; x++) {
-                    unsigned short c = src_row[map_x[x]];
+                    unsigned int sx = map_x[x];
+                    unsigned short c = src_row[sx];
                     unsigned int r = ((c >> 8) & 0xF8) | ((c >> 13) & 0x07);
                     unsigned int g = ((c >> 3) & 0xFC) | ((c >> 9) & 0x03);
                     unsigned int b = ((c << 3) & 0xF8) | ((c >> 2) & 0x07);
+                    if (downscale && (sx + 1) < (unsigned int)x_render) {
+                        unsigned short c2 = src_row[sx + 1];
+                        unsigned int r2 = ((c2 >> 8) & 0xF8) | ((c2 >> 13) & 0x07);
+                        unsigned int g2 = ((c2 >> 3) & 0xFC) | ((c2 >> 9) & 0x03);
+                        unsigned int b2 = ((c2 << 3) & 0xF8) | ((c2 >> 2) & 0x07);
+                        r = (r + r2) >> 1;
+                        g = (g + g2) >> 1;
+                        b = (b + b2) >> 1;
+                    }
                     if (night_light == 1) {
                         g = (g * 7) >> 3;
                         b >>= 1;
