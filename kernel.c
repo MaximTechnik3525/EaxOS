@@ -639,6 +639,7 @@ void serial_putchar(char c);
 void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
 int was_click = 0;
+int get_cpu_temp();
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);
 void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate);
 void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms);
@@ -2826,6 +2827,18 @@ void render_win() {
             else {
                 str_shadow("Disabled", win2_x + 148, win2_y + 194, 0xF800);
             }
+            str_shadow("CPU temp:", win2_x + 380, win2_y + 74, 0xFFFF);
+            int c_temp = get_cpu_temp();
+            if (c_temp > 0) {
+                char temp_str[8];
+                int_str(c_temp, temp_str);
+                unsigned short t_col = (c_temp < 65) ? 0x07E0 : ((c_temp < 82) ? 0xFFE0 : 0xF800);
+                str_shadow(temp_str, win2_x + 440, win2_y + 74, t_col);
+                str_shadow("C", win2_x + 460, win2_y + 74, t_col);
+            }
+            else {
+                str_shadow("N/A (VM/Unsupported)", win2_x + 440, win2_y + 74, 0xCE79);
+            }
 			str_shadow("Hardware information", win2_x + 7, win2_y + 5, 0xFFFF);
 			str_shadow("Main information", win2_x + 28, win2_y + 30, 0xFFFF);
 			str_shadow("Your CPU:", win2_x + 28, win2_y + 54, 0xFFFF);
@@ -3965,6 +3978,44 @@ void cpu_win() {
     render_win();
 }
 
+static inline void cpuid(unsigned int code, unsigned int* a, unsigned int* b, unsigned int* c, unsigned int* d) {
+    __asm__ __volatile__("cpuid" : "=a"(*a), "=b"(*b), "=c"(*c), "=d"(*d) : "a"(code));
+}
+static inline unsigned long long rdmsr(unsigned int msr_id) {
+    unsigned int lo, hi;
+    __asm__ __volatile__("rdmsr" : "=a"(lo), "=d"(hi) : "c"(msr_id));
+    return ((unsigned long long)hi << 32) | lo;
+}
+int get_cpu_temp() {
+    unsigned int eax, ebx, ecx, edx;
+    cpuid(0, &eax, &ebx, &ecx, &edx);
+    if (eax < 6) {
+        return -1;
+    }
+    cpuid(1, &eax, &ebx, &ecx, &edx);
+    if (ecx & (1 << 31)) {
+        return -1;
+    }
+    cpuid(6, &eax, &ebx, &ecx, &edx);
+    if ((eax & 1) == 0) {
+        return -1;
+    }
+    unsigned long long tj_msr = rdmsr(0x1A2);
+    int tj_max = (int)((tj_msr >> 16) & 0xFF);
+    if (tj_max <= 0 || tj_max > 130) {
+        tj_max = 100;
+    }
+    unsigned long long therm_msr = rdmsr(0x19C);
+    if ((therm_msr & (1ULL << 31)) == 0) {
+        return -1;
+    }
+    int delta = (int)((therm_msr >> 16) & 0x7F);
+    int temp = tj_max - delta;
+    if (temp < 0 || temp > 130) {
+        return -1;
+    }
+    return temp;
+}
 void disk_scanner() {
     drag = 1;
     scan_opened = 1;
