@@ -18,7 +18,7 @@ struct idt_ptr {
     unsigned short limit;
     unsigned int base;
 } __attribute__((packed));
-struct idt_entry idt[32];
+struct idt_entry idt[48];
 struct idt_ptr idtp;
 void isr_test() {
     error("CPU Exception #DE (INT 0x00): Division by zero!");
@@ -119,4 +119,46 @@ void map_mmio_region(unsigned int phys_addr) {
     }
     page_directory[dir_idx] = ((unsigned int)mmio_page_table) | 0x13;
     __asm__ __volatile__("movl %%cr3, %%eax; movl %%eax, %%cr3" ::: "eax", "memory");
+}
+unsigned char inb(unsigned short port);
+void outb(unsigned short port, unsigned char data);
+volatile unsigned int pit_ticks_ms = 0;
+void irq0_handler() {
+    pit_ticks_ms++;
+    outb(0x20, 0x20);
+}
+__asm__ (
+    ".global irq0_stub\n\t"
+    "irq0_stub:\n\t"
+    "pushal\n\t"
+    "call irq0_handler\n\t"
+    "popal\n\t"
+    "iret\n\t"
+);
+extern void irq0_stub();
+void init_pit_1000hz() {
+    unsigned short cs = 0;
+    __asm__ __volatile__("movw %%cs, %0" : "=r"(cs));
+    outb(0x20, 0x11);
+    outb(0xA0, 0x11);
+    outb(0x21, 0x20);
+    outb(0xA1, 0x28);
+    outb(0x21, 0x04);
+    outb(0xA1, 0x02);
+    outb(0x21, 0x01);
+    outb(0xA1, 0x01);
+    outb(0x21, 0xFE);
+    outb(0xA1, 0xFF);
+    unsigned int addr = (unsigned int)irq0_stub;
+    idt[32].base_lo = addr & 0xFFFF;
+    idt[32].sel = cs;
+    idt[32].always0 = 0;
+    idt[32].flags = 0x8E;
+    idt[32].base_hi = (addr >> 16) & 0xFFFF;
+    unsigned int divisor = 1193;
+    outb(0x43, 0x36);
+    outb(0x40, (unsigned char)(divisor & 0xFF));
+    outb(0x40, (unsigned char)((divisor >> 8) & 0xFF));
+    __asm__ __volatile__("sti");
+    serial_print("\nPIT 1000Hz timer initialized!\n");
 }

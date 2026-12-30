@@ -560,7 +560,7 @@ int menuOpened = 0;
 int show_box = 0;
 int mouse_speed = 2;
 int cursor_speed_counter = 2;
-int scr = 1;
+int scr = 0;
 int shift = 0;
 int busy = 0;
 int win2_x = 160;
@@ -603,7 +603,7 @@ int last_rtc_sec = -1;
 int exp_select = 0;
 int show_snow = 0;
 int system_delay = 0;
-int starfield = 1;
+int starfield = 0;
 int star_x[120];
 int star_y[120];
 int star_z[120];
@@ -635,6 +635,9 @@ void init_idt();
 extern unsigned int page_directory[1024];
 extern int mmu_enabled;
 void init_mmu();
+void init_pit_1000hz();
+extern volatile unsigned int pit_ticks_ms;
+unsigned int current_fps = 0;
 void serial_putchar(char c);
 void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
@@ -741,7 +744,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
         if (drag == 0 && menuOpened == 0) { //screensaver
             timer++;
         }
-        if (timer >= 48000 && scr == 1 && menuOpened == 0) {
+        if (timer >= 120000 && scr == 1 && menuOpened == 0) {
             screensaver();
         }
         else if (timer >= 120000 && scr == 0) {
@@ -1366,6 +1369,11 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             }
             status = inb(0x64);
         }
+        static unsigned int last_idle_fps = 0;
+        if ((pit_ticks_ms - last_idle_fps) >= 1000) {
+            last_idle_fps = pit_ticks_ms;
+            need_redraw = 1;
+        }
         if (need_redraw == 1) {
             update_screen();
         }
@@ -1762,6 +1770,7 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     real_framebuffer = (unsigned short*)(unsigned long)mbi->framebuffer_addr;
     init_serial();
     init_mmu();
+    init_pit_1000hz();
     init_smp();
     sleep(50);
     if (init_sb16()) {
@@ -4234,15 +4243,19 @@ void int_str(int num, char* str) {
     }
 }
 void sleep(unsigned int ms) {
-    for (unsigned int i = 0; i < ms; i++) {
-        outb(0x43, 0x30);
-        outb(0x40, 0xA9);
-        outb(0x40, 0x04);
-        unsigned char status = 0;
-        while ((status & 0x80) == 0) {
-            outb(0x43, 0xE2);
-            status = inb(0x40);
-        }
+    // for (unsigned int i = 0; i < ms; i++) {
+    //     outb(0x43, 0x30);
+    //     outb(0x40, 0xA9);
+    //     outb(0x40, 0x04);
+    //     unsigned char status = 0;
+    //     while ((status & 0x80) == 0) {
+    //         outb(0x43, 0xE2);
+    //         status = inb(0x40);
+    //     }
+    // }
+    unsigned int start = pit_ticks_ms;
+    while ((pit_ticks_ms - start) < ms) {
+        __asm__ __volatile__("hlt");
     }
 }
 void outw(unsigned short port, unsigned short val) { __asm__ volatile("outw %0, %1" : : "a"(val), "Nd"(port)); }
@@ -5191,7 +5204,7 @@ void draw_window() {
     }
     for (int y = win_y; y < win_y + win_h; y++) {
         for (int x = win_x; x < win_x + win_w; x++) {
-            if (x == 25 || x == 1100 || x == 1108) {
+            if (x == 25 || x == 1100 || x == 1108 || x == 1025) {
                 gfx_memory[y * x_render + x] = 0xC618;
             }
             else if (y == win_y) {
@@ -5641,6 +5654,30 @@ void login_screen() {
     }
 
 void update_screen() {
+    static unsigned int fps_frames = 0;
+    static unsigned int fps_last_ms = 0;
+    fps_frames++;
+    if ((pit_ticks_ms - fps_last_ms) >= 1000) {
+        current_fps = fps_frames;
+        fps_frames = 0;
+        fps_last_ms = pit_ticks_ms;
+    if (drag != 2) {
+        char fps_str[12];
+        int_str((int)current_fps, fps_str);
+        for (int fy = 700; fy < 715; fy++) {
+            for (int fx = 1030; fx < 1098; fx++) {
+                if (fy < 703) {
+                    back_buffer[fy * x_render + fx] = ((fx + fy) & 1) == 0 ? 0x5AEB : get_bg_color(fy);
+                }
+                else {
+                    back_buffer[fy * x_render + fx] = ((fx + fy) & 1) == 0 ? 0x10A2 : get_bg_color(fy);
+                }
+            }
+        }
+        str_shadow("FPS:", 1034, 703, 0xFFFF);
+        str_shadow(fps_str, 1062, 703, 0xFFFF);
+    }
+    }
     if (REAL_BPP == 16 && REAL_PITCH == 2560 && REAL_W == 1280 && REAL_H == 720) {
         if (night_light == 0) {
             __asm__ __volatile__ (
