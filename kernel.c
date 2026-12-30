@@ -719,6 +719,7 @@ unsigned short get_bg_color(int y) {
 void kmain(unsigned long multiboot_info_address, unsigned long magic) {
     os_start(multiboot_info_address, magic); draw_window(); drag = 0; //start of os, desktop render
     unsigned char packet[3];
+    int pkt_idx = 0;
     while(1) {
         int need_redraw = 0;
         if (glitch == 1) { //glitch effect
@@ -766,39 +767,35 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             }
         }
         unsigned char status = inb(0x64); //keyboard and mouse
-        if ((status & 0x01) && glitch == 0) {
+        while ((status & 0x01) && glitch == 0) {
             need_redraw = 1;
-            if (status & 0x20 && w_mode == 0 && glitch == 0) {
-                int total_dx = 0;
-                int total_dy = 0;
-                int click = 0;
-                int valid_packet = 0;
-                while ((inb(0x64) & 0x21) == 0x21) {
-                    packet[0] = inb(0x60);
-                    if ((packet[0] & 0x08) == 0) { continue; }
-                    int timeout = 100000;
-                    while (!(inb(0x64) & 0x01) && timeout--);
-                    packet[1] = inb(0x60);
-                    timeout = 100000;
-                    while (!(inb(0x64) & 0x01) && timeout--);
-                    packet[2] = inb(0x60);
-                    if (packet[0] & 0xC0) { continue; }
-                    int dx = packet[1];
-                    int dy = packet[2];
-                    if (packet[0] & 0x10) { dx |= 0xFFFFFF00; }
-                    if (packet[0] & 0x20) { dy |= 0xFFFFFF00; }
-                    total_dx += dx;
-                    total_dy += dy;
-                    click = packet[0] & 0x01;
-                    valid_packet = 1;
-                    if (click == 1) {
-                        break;
-                    }
+            unsigned char byte_in = inb(0x60);
+            if (status & 0x20) {
+                if (w_mode != 0 || glitch != 0 || drag == 2) {
+                    pkt_idx = 0;
+                    status = inb(0x64);
+                    continue;
                 }
-                if (valid_packet == 1) {
-                    int delta_x = total_dx;
-                    int delta_y = total_dy;
-                    if (delta_x != 0 || delta_y != 0) {
+                if (pkt_idx == 0 && (byte_in & 0x08) == 0) {
+                    status = inb(0x64);
+                    continue;
+                }
+                packet[pkt_idx++] = byte_in;
+                if (pkt_idx < 3) {
+                    status = inb(0x64);
+                    continue;
+                }
+                pkt_idx = 0;
+                if (packet[0] & 0xC0) {
+                    status = inb(0x64);
+                    continue;
+                }
+                int delta_x = packet[1];
+                int delta_y = packet[2];
+                if (packet[0] & 0x10) { delta_x |= 0xFFFFFF00; }
+                if (packet[0] & 0x20) { delta_y |= 0xFFFFFF00; }
+                int click = packet[0] & 0x01;
+                if (delta_x != 0 || delta_y != 0) {
                         if (tail != 1) {
                             prev_cursor();
                         }
@@ -1005,15 +1002,9 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         draw_window();
                         exp_select = 0;
                     }
-                }
             }
             else {
-                unsigned char check_mouse = inb(0x64);
-                if (check_mouse & 0x20) {
-                    inb(0x60);
-                    continue;
-                }
-                unsigned char scan_code = inb(0x60);
+                unsigned char scan_code = byte_in;
                 if (scan_code == 0x2A || scan_code == 0x36) { shift = 1; }
                 else if (scan_code == 0xAA || scan_code == 0xB6) { shift = 0; }
                 if (scan_code == 0x1D) { ctrl = 1; }
@@ -1373,6 +1364,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                     }
                 }
             }
+            status = inb(0x64);
         }
         if (need_redraw == 1) {
             update_screen();
@@ -2038,96 +2030,96 @@ void kaleidoscope() {
     str_shadow("Kaleidoscope: [C]-Clear, [ESC]-Exit", win2_x + 7, win2_y + 5, 0xFFFF);
     update_screen();
     int hue = 0;
+    unsigned char pkt[3];
+    int pkt_idx = 0;
     while (1) {
         unsigned char st = inb(0x64);
-        if (st & 0x01) {
+        int need_upd = 0;
+        while (st & 0x01) {
+            unsigned char data = inb(0x60);
             if (st & 0x20) {
-                int total_dx = 0;
-                int total_dy = 0;
-                int valid_packet = 0;
-                while ((inb(0x64) & 0x21) == 0x21) {
-                    unsigned char p0 = inb(0x60);
-                    if (!(p0 & 0x08)) { continue; }
-                    int timeout = 100000;
-                    while (!(inb(0x64) & 0x01) && timeout--);
-                    int dx = inb(0x60);
-                    timeout = 100000;
-                    while (!(inb(0x64) & 0x01) && timeout--);
-                    int dy = inb(0x60);
-
-                    if (p0 & 0xC0) { continue; }
-                    if (p0 & 0x10) { dx |= 0xFFFFFF00; }
-                    if (p0 & 0x20) { dy |= 0xFFFFFF00; }
-
-                    total_dx += dx;
-                    total_dy += dy;
-                    valid_packet = 1;
+                if (pkt_idx == 0 && (data & 0x08) == 0) {
+                    st = inb(0x64);
+                    continue;
                 }
-
-                if (valid_packet == 1 && (total_dx != 0 || total_dy != 0)) {
-                    prev_cursor();
-                    if (mouse_speed != 0) {
-                        pos_x += total_dx / mouse_speed;
-                        pos_y -= total_dy / mouse_speed;
-                    }
-                    else {
-                        pos_x += total_dx;
-                        pos_y -= total_dy;
-                    }
-                    if (pos_x < 0) { pos_x = 0; }
-                    if (pos_x > 1278) { pos_x = 1278; }
-                    if (pos_y < 0) { pos_y = 0; }
-                    if (pos_y > 719) { pos_y = 719; }
-
-                    if (pos_x > win2_x + 4 && pos_x < win2_x + win2_w - 5 &&
-                        pos_y > win2_y + 18 && pos_y < win2_y + win2_h - 3) {
-                        int ox = pos_x - cx;
-                        int oy = pos_y - cy;
-                        int pts[4][2] = {{cx + ox, cy + oy}, {cx - ox, cy - oy}, {cx + ox, cy - oy}, {cx - ox, cy + oy}};
-
-                        int phase = (hue / 2) % 96;
-                        int p = phase % 32;
-                        int r = 0, g = 0, b = 0;
-                        if (phase < 32) { r = 31 - p; g = p * 2; b = 0; }
-                        else if (phase < 64) { r = 0; g = (31 - p) * 2; b = p; }
-                        else { r = p; g = 0; b = 31 - p; }
-                        unsigned short col = rgb565(r, g, b);
-                        hue++;
-
-                        for (int i = 0; i < 4; i++) {
-                            for (int py = -1; py <= 1; py++) {
-                                for (int px = -1; px <= 1; px++) {
-                                    gfx_memory[(pts[i][1] + py) * x_render + (pts[i][0] + px)] = col;
+                pkt[pkt_idx++] = data;
+                if (pkt_idx == 3) {
+                    pkt_idx = 0;
+                    if ((pkt[0] & 0xC0) == 0) {
+                        int dx = pkt[1];
+                        int dy = pkt[2];
+                        if (pkt[0] & 0x10) { dx |= 0xFFFFFF00; }
+                        if (pkt[0] & 0x20) { dy |= 0xFFFFFF00; }
+                        static int k_sub_x = 0, k_sub_y = 0;
+                        int move_x = dx, move_y = dy;
+                        if (mouse_speed != 0) {
+                            k_sub_x += dx;
+                            k_sub_y += dy;
+                            move_x = k_sub_x / mouse_speed;
+                            move_y = k_sub_y / mouse_speed;
+                            k_sub_x %= mouse_speed;
+                            k_sub_y %= mouse_speed;
+                        }
+                        if (move_x != 0 || move_y != 0) {
+                            prev_cursor();
+                            pos_x += move_x;
+                            pos_y -= move_y;
+                            if (pos_x < 0) { pos_x = 0; }
+                            if (pos_x > 1278) { pos_x = 1278; }
+                            if (pos_y < 0) { pos_y = 0; }
+                            if (pos_y > 719) { pos_y = 719; } 
+                            if (pos_x > win2_x + 4 && pos_x < win2_x + win2_w - 5 &&
+                            pos_y > win2_y + 18 && pos_y < win2_y + win2_h - 3) {
+                            int ox = pos_x - cx;
+                            int oy = pos_y - cy;
+                            int pts[4][2] = {{cx + ox, cy + oy}, {cx - ox, cy - oy}, {cx + ox, cy - oy}, {cx - ox, cy + oy}};
+                            int phase = (hue / 2) % 96;
+                            int p = phase % 32;
+                            int r = 0, g = 0, b = 0;
+                            if (phase < 32) { r = 31 - p; g = p * 2; b = 0; }
+                            else if (phase < 64) { r = 0; g = (31 - p) * 2; b = p; }
+                            else { r = p; g = 0; b = 31 - p; }
+                            unsigned short col = rgb565(r, g, b);
+                            hue++;
+                            for (int i = 0; i < 4; i++) {
+                                for (int py = -1; py <= 1; py++) {
+                                    for (int px = -1; px <= 1; px++) {
+                                        gfx_memory[(pts[i][1] + py) * x_render + (pts[i][0] + px)] = col;
+                                    }
                                 }
                             }
                         }
+                        draw_cursor(pos_x, pos_y);
+                        need_upd = 1;
                     }
-                    draw_cursor(pos_x, pos_y);
-                    update_screen();
+                    }
                 }
             }
             else {
-                unsigned char sc = inb(0x60);
-                if (sc == 0xAA || sc == 0xB6) { shift = 0; }
-                char ch = scan_code_to_ascii(sc);
-                if (ch == 'E') {
-                    shift = 0;
-                    drag = 0;
-                    draw_window();
-                    break;
-                }
-                if (ch == 'c') {
-                    prev_cursor();
-                    for (int y = win2_y + 15; y < win2_y + win2_h - 1; y++) {
-                        for (int x = win2_x + 1; x < win2_x + win2_w - 1; x++) {
-                            gfx_memory[y * x_render + x] = 0x0841;
-                        }
+                if (data == 0xAA || data == 0xB6) { shift = 0; }
+                if (data < 0x80) {
+                    char ch = scan_code_to_ascii(data);
+                    if (ch == 'E') {
+                        shift = 0;
+                        drag = 0;
+                        draw_window();
+                        return;
                     }
-                    draw_cursor(pos_x, pos_y);
-                    update_screen();
+                    if (ch == 'c') {
+                        prev_cursor();
+                        for (int y = win2_y + 15; y < win2_y + win2_h - 1; y++) {
+                            for (int x = win2_x + 1; x < win2_x + win2_w - 1; x++) {
+                                gfx_memory[y * x_render + x] = 0x0841;
+                            }
+                        }
+                        draw_cursor(pos_x, pos_y);
+                        need_upd = 1;
+                    }
                 }
             }
+            st = inb(0x64);
         }
+        if (need_upd) { update_screen(); }
     }
 }
 
