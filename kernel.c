@@ -741,7 +741,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
         if (drag == 0 && menuOpened == 0) { //screensaver
             timer++;
         }
-        if (timer >= 24000 && scr == 1 && menuOpened == 0) {
+        if (timer >= 48000 && scr == 1 && menuOpened == 0) {
             screensaver();
         }
         else if (timer >= 120000 && scr == 0) {
