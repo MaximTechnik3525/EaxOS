@@ -75,13 +75,17 @@ void init_mmu() {
         }
         page_directory[t] = ((unsigned int)first_page_tables[t]) | 3;
     }
+    unsigned int pat_lo = 0, pat_hi = 0;
+    __asm__ __volatile__("rdmsr" : "=a"(pat_lo), "=d"(pat_hi) : "c"(0x277));
+    pat_lo = (pat_lo & 0xFFFF00FF) | 0x00000100;
+    __asm__ __volatile__("wrmsr" : : "a"(pat_lo), "d"(pat_hi), "c"(0x277));
     unsigned int fb_base = ((unsigned int)real_framebuffer) & 0xFFC00000;
     unsigned int fb_dir_idx = fb_base >> 22;
     for (int k = 0; k < 4; k++) {
         for (int p = 0; p < 1024; p++) {
-            fb_page_table[k][p] = (fb_base + k * 0x400000 + p * 0x1000) | 0x13;
+            fb_page_table[k][p] = (fb_base + k * 0x400000 + p * 0x1000) | 0x0B;
         }
-        page_directory[fb_dir_idx + k] = ((unsigned int)fb_page_table[k]) | 0x13;
+        page_directory[fb_dir_idx + k] = ((unsigned int)fb_page_table[k]) | 0x0B;
     }
     unsigned int pf_addr = (unsigned int)isr14_stub;
     idt[14].base_lo = pf_addr & 0xFFFF;

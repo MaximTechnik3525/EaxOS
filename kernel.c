@@ -720,6 +720,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
     os_start(multiboot_info_address, magic); draw_window(); drag = 0; //start of os, desktop render
     unsigned char packet[3];
     while(1) {
+        int need_redraw = 0;
         if (glitch == 1) { //glitch effect
             glitchvoid();
             update_screen();
@@ -728,11 +729,13 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             prev_cursor();
             update_matrix();
             draw_cursor(pos_x, pos_y);
+            need_redraw = 1;
         }
         if (starfield == 1 && drag == 0 && menuOpened == 0 && glitch == 0) {
             prev_cursor();
             update_starfield();
             draw_cursor(pos_x, pos_y);
+            need_redraw = 1;
         }
         if (drag == 0 && menuOpened == 0) { //screensaver
             timer++;
@@ -750,6 +753,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             if (currentMin != m && drag == 0 && menuOpened == 0) {
                 currentMin = m;
                 draw_window();
+                need_redraw = 1;
             }
             unsigned char raw_sec2 = read_rtc_register(0x00);
             int s = bcd_to_binary(raw_sec2);
@@ -763,6 +767,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
         }
         unsigned char status = inb(0x64); //keyboard and mouse
         if (status & 0x01) {
+            need_redraw = 1;
             if (status & 0x20 && w_mode == 0 && glitch == 0) {
                 int total_dx = 0;
                 int total_dy = 0;
@@ -1370,7 +1375,9 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                 }
             }
         }
-        update_screen();
+        if (need_redraw == 1) {
+            update_screen();
+        }
         if (system_delay > 0) {
             sleep(system_delay);
         }
@@ -1719,7 +1726,7 @@ void update_starfield() {
         stars_inited = 1;
     }
     star_tick++;
-    if (star_tick < 6) {
+    if (star_tick < 60) {
         return;
     }
     star_tick = 0;
@@ -5690,21 +5697,37 @@ void update_screen() {
             }
             last_map_w = dst_w;
         }
+        static unsigned int line_buf[4096];
+        unsigned int prev_src_y = 0xFFFFFFFF;
         for (int y = 0; y < dst_h; y++) {
             unsigned int src_y = (y * y_render) / dst_h;
             unsigned int* dst_row = (unsigned int*)(fb_bytes + y * pitch);
-            unsigned short* src_row = &back_buffer[src_y * x_render];
-            for (int x = 0; x < dst_w; x++) {
-                unsigned short c = src_row[map_x[x]];
-                unsigned int r = ((c >> 11) & 0x1F) * 255 / 31;
-                unsigned int g = ((c >> 5) & 0x3F) * 255 / 63;
-                unsigned int b = (c & 0x1F) * 255 / 31;
-                if (night_light == 1) {
-                    g = (g * 7) >> 3;
-                    b >>= 1;
+            if (src_y != prev_src_y) { 
+                unsigned short* src_row = &back_buffer[src_y * x_render];
+                for (int x = 0; x < dst_w; x++) {
+                    unsigned short c = src_row[map_x[x]];
+                    unsigned int r = ((c >> 8) & 0xF8) | ((c >> 13) & 0x07);
+                    unsigned int g = ((c >> 3) & 0xFC) | ((c >> 9) & 0x03);
+                    unsigned int b = ((c << 3) & 0xF8) | ((c >> 2) & 0x07);
+                    if (night_light == 1) {
+                        g = (g * 7) >> 3;
+                        b >>= 1;
+                    }
+                    line_buf[x] = (r << 16) | (g << 8) | b;
                 }
-                dst_row[x] = (r << 16) | (g << 8) | b;
+                prev_src_y = src_y;
             }
+            __asm__ __volatile__ (
+                "pushl %%esi\n\t"
+                "pushl %%edi\n\t"
+                "cld\n\t"
+                "rep movsl\n\t"
+                "popl %%edi\n\t"
+                "popl %%esi"
+                :
+                : "D"(dst_row), "S"(line_buf), "c"(dst_w)
+                : "memory"
+            );
         }
         return;
     }
