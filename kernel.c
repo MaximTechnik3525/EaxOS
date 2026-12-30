@@ -555,7 +555,6 @@ unsigned char raw_min2;
 int ready_min = 0;
 int currentMin = 0;
 int disk_exists = 1;
-int timer = 0;
 int menuOpened = 0;
 int show_box = 0;
 int mouse_speed = 2;
@@ -637,12 +636,12 @@ extern int mmu_enabled;
 void init_mmu();
 void init_pit_1000hz();
 extern volatile unsigned int pit_ticks_ms;
-unsigned int current_fps = 0;
 void serial_putchar(char c);
 void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
 int was_click = 0;
 int get_cpu_temp();
+unsigned int last_activity_ms = 0;
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);
 void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate);
 void sb16play(unsigned int freq1, unsigned int freq2, unsigned int ms);
@@ -721,18 +720,12 @@ unsigned short get_bg_color(int y) {
 }
 void kmain(unsigned long multiboot_info_address, unsigned long magic) {
     os_start(multiboot_info_address, magic); draw_window(); drag = 0; //start of os, desktop render
+    last_activity_ms = pit_ticks_ms;
     unsigned char packet[3];
     int pkt_idx = 0;
     while(1) {
-        int scr_timer = 0;
-        if (system_delay == 0) { //screensaver timer
-            scr_timer = 240000;
-        }
-        else {
-            scr_timer = 240000 / system_delay;
-        }
         int need_redraw = 0;
-        if (glitch == 1) { //glitch effect
+        if (glitch == 1) {
             glitchvoid();
             update_screen();
         }
@@ -748,31 +741,32 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             draw_cursor(pos_x, pos_y);
             need_redraw = 1;
         }
-        if (scr == 1 && drag == 0 && menuOpened == 0) { //screensaver
-            timer++;
-        }
-        if (timer >= scr_timer && scr == 1 && menuOpened == 0) {
-            timer = 0;
+        if (scr == 1 && drag == 0 && menuOpened == 0 && (pit_ticks_ms - last_activity_ms) >= 300000) {
+            last_activity_ms = pit_ticks_ms;
             screensaver();
+            last_activity_ms = pit_ticks_ms;
         }
-        if (timer >= scr_timer) { timer = 0; }
-        outb(0x70, 0x0A); //time actions
-        if ((inb(0x71) & 0x80) == 0) {
-            unsigned char raw_min = read_rtc_register(0x02);
-            int m = bcd_to_binary(raw_min);
-            if (currentMin != m && drag == 0 && menuOpened == 0) {
-                currentMin = m;
-                draw_window();
-                need_redraw = 1;
-            }
-            unsigned char raw_sec2 = read_rtc_register(0x00);
-            int s = bcd_to_binary(raw_sec2);
-            if (last_rtc_sec == -1) {
-                last_rtc_sec = s;
-            }
-            else if (last_rtc_sec != s) {
-                last_rtc_sec = s;
-                uptime_sec++;
+        static unsigned int last_rtc_poll_ms = 0;
+        if ((pit_ticks_ms - last_rtc_poll_ms) >= 250) {
+            last_rtc_poll_ms = pit_ticks_ms;
+            outb(0x70, 0x0A);
+            if ((inb(0x71) & 0x80) == 0) {
+                unsigned char raw_min = read_rtc_register(0x02);
+                int m = bcd_to_binary(raw_min);
+                if (currentMin != m && drag == 0 && menuOpened == 0) {
+                    currentMin = m;
+                    draw_window();
+                    need_redraw = 1;
+                }
+                unsigned char raw_sec2 = read_rtc_register(0x00);
+                int s = bcd_to_binary(raw_sec2);
+                if (last_rtc_sec == -1) {
+                    last_rtc_sec = s;
+                }
+                else if (last_rtc_sec != s) {
+                    last_rtc_sec = s;
+                    uptime_sec++;
+                }
             }
         }
         unsigned char status = inb(0x64); //keyboard and mouse
@@ -808,7 +802,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         if (tail != 1) {
                             prev_cursor();
                         }
-                        timer = 0;
+                        last_activity_ms = pit_ticks_ms;
                         if (mouse_speed != 0) {
                             pos_x += delta_x / mouse_speed;
                         }
@@ -1023,7 +1017,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                     was_click = 0;
                 }
                 if (scan_code < 0x80 && w_mode == 0 && drag != 2) { // KEYBOARD CLICKS
-                    timer = 0;
+                    last_activity_ms = pit_ticks_ms;
                     char ascii_char = scan_code_to_ascii(scan_code);
                     if (ascii_char == '1' && power_opened == 1) {
                         shutdown();
@@ -2881,7 +2875,7 @@ void render_win() {
 			else {
 				str_shadow("Disk for read and write not found!", win2_x + 64, win2_y + 134, 0xF800);
 			}
-			str_shadow("OS: EaxOS 4.4 build 241758", win2_x + 28, win2_y + 154, 0xFFFF);
+			str_shadow("OS: EaxOS 4.4 build 251856", win2_x + 28, win2_y + 154, 0xFFFF);
 			int up_m = uptime_sec / 60;
 			int up_s = uptime_sec % 60;
 			char up_m_str[10];
@@ -5202,15 +5196,21 @@ void draw_window() {
     int win_y = 695;
     exp_select = 0;
     for (int y = 0; y < y_render; y++) {
-        int row_offset = (y << 10) + (y << 8);
         unsigned short row_color = get_bg_color(y);
-        for (int x = 0; x < x_render; x++) {
-            gfx_memory[row_offset + x] = row_color;
-        }
+        unsigned int two_pixels = ((unsigned int)row_color << 16) | row_color;
+        unsigned int* row_ptr = (unsigned int*)&gfx_memory[(y << 10) + (y << 8)];
+        unsigned int count = 640;
+        __asm__ __volatile__(
+            "cld\n\t"
+            "rep stosl"
+            : "+D"(row_ptr), "+c"(count)
+            : "a"(two_pixels)
+            : "memory"
+        );
     }
     for (int y = win_y; y < win_y + win_h; y++) {
         for (int x = win_x; x < win_x + win_w; x++) {
-            if (x == 25 || x == 1100 || x == 1108 || x == 1025) {
+            if (x == 25 || x == 1100 || x == 1108) {
                 gfx_memory[y * x_render + x] = 0xC618;
             }
             else if (y == win_y) {
@@ -5283,7 +5283,6 @@ void screensaver() {
     while (1) {
         if (inb(0x64) & 0x01) {
             inb(0x60);
-            timer = 0;
             drag = 0;
             draw_window();
             update_screen();
@@ -5659,31 +5658,8 @@ void login_screen() {
         }
     }
 
+__attribute__((optimize("O2")))
 void update_screen() {
-    static unsigned int fps_frames = 0;
-    static unsigned int fps_last_ms = 0;
-    fps_frames++;
-    if ((pit_ticks_ms - fps_last_ms) >= 1000) {
-        current_fps = fps_frames;
-        fps_frames = 0;
-        fps_last_ms = pit_ticks_ms;
-    if (drag != 2) {
-        char fps_str[12];
-        int_str((int)current_fps, fps_str);
-        for (int fy = 700; fy < 715; fy++) {
-            for (int fx = 1030; fx < 1098; fx++) {
-                if (fy < 703) {
-                    back_buffer[fy * x_render + fx] = ((fx + fy) & 1) == 0 ? 0x5AEB : get_bg_color(fy);
-                }
-                else {
-                    back_buffer[fy * x_render + fx] = ((fx + fy) & 1) == 0 ? 0x10A2 : get_bg_color(fy);
-                }
-            }
-        }
-        str_shadow("FPS:", 1034, 703, 0xFFFF);
-        str_shadow(fps_str, 1062, 703, 0xFFFF);
-    }
-    }
     if (REAL_BPP == 16 && REAL_PITCH == 2560 && REAL_W == 1280 && REAL_H == 720) {
         if (night_light == 0) {
             __asm__ __volatile__ (
