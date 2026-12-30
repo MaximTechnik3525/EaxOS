@@ -2,7 +2,7 @@
 set -e
 echo "=== [1/4] Compiling EaxOS source code ==="
 nasm -f elf32 entry.asm -o entry.o
-gcc -m32 -c kernel.c -o kernel.o -std=gnu99 -ffreestanding -O2 -w
+gcc -m32 -c kernel.c -o kernel.o -std=gnu99 -ffreestanding -w
 gcc -m32 -c ata.c -o ata.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c pci.c -o pci.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c mmu.c -o mmu.o -std=gnu99 -ffreestanding -O2 -w
