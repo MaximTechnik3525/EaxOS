@@ -766,7 +766,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             }
         }
         unsigned char status = inb(0x64); //keyboard and mouse
-        if (status & 0x01) {
+        if ((status & 0x01) && glitch == 0) {
             need_redraw = 1;
             if (status & 0x20 && w_mode == 0 && glitch == 0) {
                 int total_dx = 0;
@@ -941,7 +941,6 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         }
                         if (pos_x >= 0 && pos_x <= 250 && pos_y > 520 && pos_y <= 540 && menuOpened == 1)  {
                             menuOpened = 0;
-                            pos_x = 0; pos_y = 0;
                             glitch = 1;
                             draw_window();
                             glitchvoid();
@@ -4748,8 +4747,7 @@ void draw_effectbtn(int txt_pos_x, int txt_pos_y) {
             }
         }
     }
-    print_string("Fake virus (epilepsy warning)", txt_pos_x - 4, txt_pos_y + 16, 0x0000);
-    print_string("Fake virus (epilepsy warning)", txt_pos_x - 5, txt_pos_y + 15, 0xFFFF);
+    str_shadow("Glitch effect (epilepsy warning!)", txt_pos_x - 5, txt_pos_y + 15, 0xFFFF);
 }
 void draw_tdbtn(int txt_pos_x, int txt_pos_y) {
     for (int y = 0; y < 12; y++) {
@@ -5156,19 +5154,13 @@ void draw_menu() {
 
 void glitchvoid() {
     drag = 1;
-    unsigned char status = inb(0x64);
-    if (status & 0x01) {
-        if (status & 0x20) {
-            inb(0x60);
-            return;
-        }
-        unsigned char scan_code = inb(0x60);
-        if (scan_code == 0x01) {
+    while (inb(0x64) & 0x01) {
+        unsigned char st = inb(0x64);
+        unsigned char data = inb(0x60);
+        if ((st & 0x20) == 0 && (data == 0x01 || data == 0x81)) {
             while (inb(0x64) & 0x01) { inb(0x60); }
             glitch = 0;
             drag = 0;
-            pos_x = 640;
-            pos_y = 360;
             draw_window();
             win2_x = 160; win2_y = 177;
             return;
