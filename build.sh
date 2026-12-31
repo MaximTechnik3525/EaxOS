@@ -9,9 +9,10 @@ gcc -m32 -c mmu.c -o mmu.o -std=gnu99 -ffreestanding -O2 -w
 gcc -m32 -c sb16.c -o sb16.o -std=gnu99 -ffreestanding -O2 -w
 nasm -f elf32 ap_boot.asm -o ap_boot.o
 gcc -m32 -c smp.c -o smp.o -std=gnu99 -ffreestanding -O2 -w
+gcc -m32 -c hda.c -o hda.o -std=gnu99 -ffreestanding -O2 -w
 
 echo "=== [2/4] Linking kernel and demo.elf ==="
-ld -m elf_i386 --no-warn-rwx-segments -T linker.ld entry.o ap_boot.o kernel.o ata.o pci.o mmu.o sb16.o smp.o -o mykernel.bin
+ld -m elf_i386 --no-warn-rwx-segments -T linker.ld entry.o ap_boot.o kernel.o ata.o pci.o mmu.o sb16.o smp.o hda.o -o mykernel.bin
 
 gcc -m32 -c demo.c -o demo.o -std=gnu99 -ffreestanding -O2 -w
 ld -m elf_i386 --no-warn-rwx-segments -T app.ld demo.o -o demo.elf
@@ -74,14 +75,17 @@ echo " Build completed successfully!"
 echo "============================================="
 rm -f disk.img
 qemu-img create -f raw disk.img 10M
-read -p "Enable Sound Blaster 16? (Y - SB16, N - PC Speaker): " USE_SB16
-SB16_OPT=""
-if [ "$USE_SB16" = "Y" ] || [ "$USE_SB16" = "y" ]; then
-    SB16_OPT="-device sb16,audiodev=snd0"
+read -p "Audio device? (H - Intel HDA, S - SB16, N - PC Speaker): " USE_SND
+SND_OPT="-machine pc,pcspk-audiodev=snd0"
+if [ "$USE_SND" = "H" ] || [ "$USE_SND" = "h" ]; then
+    SND_OPT="-device intel-hda -device hda-duplex,audiodev=snd0"
+    echo "Intel HDA enabled!"
+elif [ "$USE_SND" = "S" ] || [ "$USE_SND" = "s" ]; then
+    SND_OPT="-machine pc,pcspk-audiodev=snd0 -device sb16,audiodev=snd0"
     echo "Sound Blaster 16 enabled!"
 fi
 echo "============================================="
 echo " EaxOS running in QEMU!"
 echo " For debugging, monitor the terminal logs."
 echo "============================================="
-qemu-system-i386 -enable-kvm -smp 2 -serial stdio -cdrom eaxos.iso -device ahci,id=ahci -drive id=sata0,file=disk.img,format=raw,if=none -device ide-hd,drive=sata0,bus=ahci.0 -m 256M -vga std -audiodev pa,id=snd0 -machine pc,pcspk-audiodev=snd0 $SB16_OPT -netdev user,id=net0 -device rtl8139,netdev=net0
+qemu-system-i386 -enable-kvm -smp 2 -serial stdio -cdrom eaxos.iso -device ahci,id=ahci -drive id=sata0,file=disk.img,format=raw,if=none -device ide-hd,drive=sata0,bus=ahci.0 -m 256M -vga std -audiodev pa,id=snd0 $SND_OPT -netdev user,id=net0 -device rtl8139,netdev=net0

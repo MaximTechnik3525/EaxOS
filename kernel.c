@@ -641,6 +641,8 @@ void serial_print(char* str);
 void int_hex(unsigned int num, char* str);
 int was_click = 0;
 int get_cpu_temp();
+int init_hda();
+void hda_tick();
 unsigned int last_activity_ms = 0;
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);
 void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate);
@@ -724,6 +726,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
     unsigned char packet[3];
     int pkt_idx = 0;
     while(1) {
+        hda_tick();
         int need_redraw = 0;
         if (glitch == 1) {
             glitchvoid();
@@ -1820,7 +1823,10 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     init_pit_1000hz();
     init_smp();
     sleep(50);
-    if (init_sb16()) {
+    if (init_hda()) {
+        sb16_ready = 1;
+    }
+    else if (init_sb16()) {
         serial_print("\nSound Blaster 16 initialized!\n");
     }
     else {
@@ -2915,7 +2921,7 @@ void render_win() {
 			else {
 				str_shadow("Disk for read and write not found!", win2_x + 64, win2_y + 134, 0xF800);
 			}
-			str_shadow("OS: EaxOS 4.4 build 261957", win2_x + 28, win2_y + 154, 0xFFFF);
+			str_shadow("OS: EaxOS 4.4 build 270153", win2_x + 28, win2_y + 154, 0xFFFF);
 			int up_m = uptime_sec / 60;
 			int up_s = uptime_sec % 60;
 			char up_m_str[10];
@@ -4295,6 +4301,7 @@ void sleep(unsigned int ms) {
     // }
     unsigned int start = pit_ticks_ms;
     while ((pit_ticks_ms - start) < ms) {
+        hda_tick();
         __asm__ __volatile__("hlt");
     }
 }

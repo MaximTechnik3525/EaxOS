@@ -1,5 +1,7 @@
 unsigned char audio_buffer[32768] __attribute__((aligned(65536)));
 int sb16_ready = 0;
+extern int hda_ready;
+void hda_hw_play(unsigned int rate, unsigned int len);
 extern volatile int smp_ap_running;
 extern volatile int sb_job_pending;
 extern volatile unsigned int sb_job_sample;
@@ -65,6 +67,10 @@ void setup_dma(unsigned int addr, unsigned int length){
     outb(dma1_mask_reg, 1);
 }
 void sb16_hw_play(unsigned int sample, unsigned int length) {
+    if (hda_ready == 1) {
+        hda_hw_play(sample, length);
+        return;
+    }
     if (sb16_ready == 0 || length == 0 || length > 32768) {
         return;
     }
@@ -82,6 +88,7 @@ void sb16_hw_play(unsigned int sample, unsigned int length) {
     inb(SB_READ_STATUS);
 }
 void sb16_start_ring() {
+    if (hda_ready == 1) { return; }
     if (sb16_ready == 0) { return; }
     for (int i = 0; i < 2048; i++) {
         audio_buffer[i] = 128;
