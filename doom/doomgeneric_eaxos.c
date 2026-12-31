@@ -198,7 +198,7 @@ int DG_GetKey(int* pressed, unsigned char* doomKey) {
                 return 0;
             }
             int is_pressed = (data < 0x80) ? 1 : 0;
-            unsigned char dk = scancode_to_doom(data);
+            unsigned char dk = scancode_to_doom(data & 0x7F);
             if (dk != 0) {
                 *pressed = is_pressed;
                 *doomKey = dk;

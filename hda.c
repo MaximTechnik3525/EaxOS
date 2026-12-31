@@ -69,10 +69,11 @@ static void hda_codec(unsigned int cad) {
                 hda_verb(cad, nid, 0x3B07F);
             }
             else if (wt == 2) {
-                for (unsigned int i = 0; i < 4; i++) { hda_verb(cad, nid, 0x37000 | (i << 8) | 0x7F); }
+                for (unsigned int i = 0; i < 8; i++) { hda_verb(cad, nid, 0x37000 | (i << 8) | 0x7F); }
             }
             else if (wt == 4) {
                 if (hda_verb(cad, nid, 0xF000C) & 0x10) {
+                    hda_verb(cad, nid, 0x70100);
                     hda_verb(cad, nid, 0x707C0);
                     hda_verb(cad, nid, 0x70C02);
                     hda_verb(cad, nid, 0x3B07F);
@@ -82,36 +83,47 @@ static void hda_codec(unsigned int cad) {
         return;
     }
 }
+static int hda_try_dev(int b, int s, int f) {
+    unsigned int bar0 = pci_read_config(b, s, f, 0x10);
+    unsigned int bar1 = pci_read_config(b, s, f, 0x14);
+    unsigned int mmio = bar0 & 0xFFFFFFF0;
+    if ((bar0 & 0x04) && bar1 != 0) {
+        pci_write_config(b, s, f, 0x04, pci_read_config(b, s, f, 0x04) & ~0x02);
+        pci_write_config(b, s, f, 0x10, 0xFE000000);
+        pci_write_config(b, s, f, 0x14, 0x00000000);
+        mmio = 0xFE000000;
+    }
+    if (mmio == 0) { return 0; }
+    pci_write_config(b, s, f, 0x04, pci_read_config(b, s, f, 0x04) | 0x06);
+    map_mmio_region(mmio);
+    hda_mmio = (volatile unsigned char*)mmio;
+    hda_w32(0x08, 0); sleep(10);
+    hda_w32(0x08, 1); sleep(25);
+    unsigned short st = hda_r16(0x0E);
+    if (st == 0) { return 0; }
+    for (unsigned int c = 0; c < 15; c++) {
+        if (st & (1 << c)) {
+            hda_codec(c);
+            hda_ready = 1;
+            serial_print("\nIntel HDA initialized!\n");
+            return 1;
+        }
+    }
+    return 0;
+}
 int init_hda() {
     hda_ready = 0;
-    for (int b = 0; b < 8; b++) {
-        for (int s = 0; s < 32; s++) {
-            for (int f = 0; f < 8; f++) {
-                unsigned int id = pci_read_config(b, s, f, 0);
-                if ((id & 0xFFFF) == 0xFFFF) {
-                    if (f == 0) {
-                        break;
-                    }
-                    continue;
-                }
-                unsigned int cl = pci_read_config(b, s, f, 0x08);
-                if (((cl >> 24) & 0xFF) == 0x04 && ((cl >> 16) & 0xFF) == 0x03) {
-                    unsigned int mmio = pci_read_config(b, s, f, 0x10) & 0xFFFFFFF0;
-                    if (mmio == 0) { continue; }
-                    pci_write_config(b, s, f, 0x04, pci_read_config(b, s, f, 0x04) | 0x06);
-                    map_mmio_region(mmio);
-                    hda_mmio = (volatile unsigned char*)mmio;
-                    hda_w32(0x08, 0); sleep(10);
-                    hda_w32(0x08, 1); sleep(20);
-                    unsigned short st = hda_r16(0x0E);
-                    if (st == 0) { continue; }
-                    for (unsigned int c = 0; c < 15; c++) {
-                        if (st & (1 << c)) {
-                            hda_codec(c);
-                            hda_ready = 1;
-                            serial_print("\nIntel HDA initialized!\n");
-                            return 1;
-                        }
+    for (int pass = 0; pass < 2; pass++) {
+        for (int b = 0; b < 8; b++) {
+            for (int s = 0; s < 32; s++) {
+                for (int f = 0; f < 8; f++) {
+                    unsigned int id = pci_read_config(b, s, f, 0);
+                    if ((id & 0xFFFF) == 0xFFFF) { if (f == 0) break; continue; }
+                    unsigned int cl = pci_read_config(b, s, f, 0x08);
+                    if (((cl >> 24) & 0xFF) == 0x04 && ((cl >> 16) & 0xFF) == 0x03) {
+                        unsigned short ven = id & 0xFFFF;
+                        if (pass == 0 && (ven == 0x10DE || ven == 0x1002)) { continue; }
+                        if (hda_try_dev(b, s, f)) { return 1; }
                     }
                 }
             }
