@@ -68,15 +68,18 @@ static void hda_codec(unsigned int cad) {
                 hda_verb(cad, nid, 0x20011);
                 hda_verb(cad, nid, 0x3B07F);
             }
-            else if (wt == 2) {
+            else if (wt == 2 || wt == 3) {
+                hda_verb(cad, nid, 0x70100);
+                hda_verb(cad, nid, 0x3B07F);
                 for (unsigned int i = 0; i < 8; i++) { hda_verb(cad, nid, 0x37000 | (i << 8) | 0x7F); }
             }
             else if (wt == 4) {
                 if (hda_verb(cad, nid, 0xF000C) & 0x10) {
                     hda_verb(cad, nid, 0x70100);
-                    hda_verb(cad, nid, 0x707C0);
+                    hda_verb(cad, nid, 0x707C4);
                     hda_verb(cad, nid, 0x70C02);
                     hda_verb(cad, nid, 0x3B07F);
+                    hda_verb(cad, nid, 0x3707F);
                 }
             }
         }
@@ -88,15 +91,16 @@ static int hda_try_dev(int b, int s, int f) {
     unsigned int bar1 = pci_read_config(b, s, f, 0x14);
     unsigned int mmio = bar0 & 0xFFFFFFF0;
     if ((bar0 & 0x04) && bar1 != 0) {
-        pci_write_config(b, s, f, 0x04, pci_read_config(b, s, f, 0x04) & ~0x02);
-        pci_write_config(b, s, f, 0x10, 0xFE000000);
+        pci_write_config(b, s, f, 0x04, pci_read_config(b, s, f, 0x04) & ~0x06);
+        pci_write_config(b, s, f, 0x10, 0xD0000000);
         pci_write_config(b, s, f, 0x14, 0x00000000);
-        mmio = 0xFE000000;
+        mmio = 0xD0000000;
     }
     if (mmio == 0) { return 0; }
     pci_write_config(b, s, f, 0x04, pci_read_config(b, s, f, 0x04) | 0x06);
     map_mmio_region(mmio);
     hda_mmio = (volatile unsigned char*)mmio;
+    if (hda_r32(0x00) == 0xFFFFFFFF) { return 0; }
     hda_w32(0x08, 0); sleep(10);
     hda_w32(0x08, 1); sleep(25);
     unsigned short st = hda_r16(0x0E);
