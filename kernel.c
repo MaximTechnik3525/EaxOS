@@ -1761,13 +1761,60 @@ void update_starfield() {
     }
 }
 
+#pragma pack(push, 1)
+struct mb2_tag {
+    unsigned int type;
+    unsigned int size;
+};
+#pragma pack(pop)
 void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     raw_min2 = read_rtc_register(0x02);
     ready_min = bcd_to_binary(raw_min2);
-    init_idt();
     currentMin = ready_min;
-    struct multiboot_info* mbi = (struct  multiboot_info*) multiboot_info_address;
-    real_framebuffer = (unsigned short*)(unsigned long)mbi->framebuffer_addr;
+    init_idt();
+    unsigned int mod_idx = 0;
+    unsigned int fb_addr32 = 0;
+    if (magic == 0x36D76289) {
+        unsigned int total_size = *(unsigned int*)multiboot_info_address;
+        unsigned char* ptr = (unsigned char*)(multiboot_info_address + 8);
+        unsigned char* end = (unsigned char*)(multiboot_info_address + total_size);
+        while (ptr < end) {
+            struct mb2_tag* tag = (struct mb2_tag*)ptr;
+            if (tag->type == 0) { break; }
+            if (tag->type == 4) {
+                unsigned int mem_upper = *(unsigned int*)(ptr + 12);
+                ram_mb = ((mem_upper + 1023) / 1024) + 1;
+            }
+            else if (tag->type == 2) {
+                bootloader = (char*)(ptr + 8);
+            }
+            else if (tag->type == 10) {
+                apm_supp = 1;
+            }
+            else if (tag->type == 3) {
+                unsigned int m_start = *(unsigned int*)(ptr + 8);
+                unsigned int m_end = *(unsigned int*)(ptr + 12);
+                if (mod_idx == 0) { demo_elf_addr = (char*)m_start; }
+                else if (mod_idx == 1) { doom_elf_addr = (char*)m_start; }
+                else if (mod_idx == 2) {
+                    doom_wad_addr = (unsigned char*)m_start;
+                    doom_wad_size = m_end - m_start;
+                }
+                mod_idx++;
+            }
+            else if (tag->type == 8) {
+                unsigned long long fb_addr64 = *(unsigned long long*)(ptr + 8);
+                fb_addr32 = (unsigned int)fb_addr64;
+                REAL_PITCH = *(unsigned int*)(ptr + 16);
+                REAL_W = *(unsigned int*)(ptr + 20);
+                REAL_H = *(unsigned int*)(ptr + 24);
+                REAL_BPP = *(unsigned char*)(ptr + 28);
+            }
+            unsigned int aligned_size = (tag->size + 7) & ~7;
+            ptr += aligned_size;
+        }
+    }
+    real_framebuffer = (unsigned short*)fb_addr32;
     init_serial();
     init_mmu();
     init_pit_1000hz();
@@ -1781,33 +1828,13 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     }
     serial_print("\nLoading EaxOS kernel...\n");
     _gfx_memory_backend = back_buffer;
-    if (mbi->framebuffer_pitch > 0) { REAL_PITCH = mbi->framebuffer_pitch; }
-    if (mbi->framebuffer_bpp > 0) { REAL_BPP = mbi->framebuffer_bpp; }
-    if (mbi->framebuffer_width > 0) { REAL_W = mbi->framebuffer_width; }
-    if (mbi->framebuffer_height > 0) { REAL_H = mbi->framebuffer_height; }
-    ram_mb = ((mbi->mem_upper + 1023) / 1024) + 1;
-    if (mbi->flags & (1 << 9)) {
-        bootloader = (char*)(unsigned long)mbi->boot_loader_name;
-    }
-    if (mbi->flags & (1 << 10)) {
-        apm_supp = 1;
-    }
-    if ((mbi->flags & (1 << 3)) && mbi->mods_count > 0) {
-        struct multiboot_mod_list* mods = (struct multiboot_mod_list*)(unsigned long)mbi->mods_addr;
-        if (mbi->mods_count >= 1) { demo_elf_addr = (char*)(unsigned long)mods[0].mod_start; }
-        if (mbi->mods_count >= 2) { doom_elf_addr = (char*)(unsigned long)mods[1].mod_start; }
-        if (mbi->mods_count >= 3) {
-            doom_wad_addr = (unsigned char*)(unsigned long)mods[2].mod_start;
-            doom_wad_size = mods[2].mod_end - mods[2].mod_start;
-        }
-    }
     for (int y = 0; y < y_render; y++) {
         for (int x = 0; x < x_render; x++) {
             gfx_memory[y * x_render + x] = 0x0000;
         }
     }
     print_string("=======EaxOS Boot Menu=======", 10, 15, 0xFFFF);
-    print_string("Graphics initialized! 1280x720x16 mode working!", 10, 30, 0xFFFF);
+    print_string("Graphics initialized!", 10, 30, 0xFFFF);
     print_string("Press [1] to scan disk (may cause issues)", 10, 45, 0xFFFF);
     print_string("Press [2] to skip disk scan (without ATA/SATA driver)", 10, 60, 0xFFFF);
     print_string("Press [D] to disable start and off screen", 10, 75, 0xFFFF);
@@ -2888,7 +2915,7 @@ void render_win() {
 			else {
 				str_shadow("Disk for read and write not found!", win2_x + 64, win2_y + 134, 0xF800);
 			}
-			str_shadow("OS: EaxOS 4.4 build 251856", win2_x + 28, win2_y + 154, 0xFFFF);
+			str_shadow("OS: EaxOS 4.4 build 261957", win2_x + 28, win2_y + 154, 0xFFFF);
 			int up_m = uptime_sec / 60;
 			int up_s = uptime_sec % 60;
 			char up_m_str[10];
@@ -4317,17 +4344,93 @@ void power_screen(char* text, char* log) {
     sleep(700);
     }
 }
-void shutdown() {
-    power_screen("EaxOS is shutting down...", "\nOS is shutting down...\n");
-    unsigned short pm_ports[] = {0x0404, 0x1804, 0xE404, 0x0804, 0x0604, 0xB004, 0x4004};
-    unsigned short slp_vals[] = {0x2000, 0x3400, 0x3C00, 0x1C00};
-    for (int p = 0; p < 7; p++) {
-        for (int v = 0; v < 4; v++) {
-            outw(pm_ports[p], slp_vals[v]);
-            sleep(3);
+unsigned int acpi_find_rsdp() {
+    for (unsigned int addr = 0xE0000; addr < 0x100000; addr += 16) {
+        char* p = (char*)addr;
+        if (p[0] == 'R' && p[1] == 'S' && p[2] == 'D' && p[3] == ' ' && p[4] == 'P' && p[5] == 'T' && p[6] == 'R' && p[7] == ' ') {
+            return addr;
         }
     }
-    error("Power off failed: ACPI/APM power-off ports are unavailable!");
+    unsigned short ebda_seg = *(unsigned short*)0x40E;
+    unsigned int ebda_addr = ((unsigned int)ebda_seg) << 4;
+    if (ebda_addr >= 0x80000 && ebda_addr < 0xA0000) {
+        for (unsigned int addr = ebda_addr; addr < ebda_addr + 1024; addr += 16) {
+            char* p = (char*)addr;
+            if (p[0] == 'R' && p[1] == 'S' && p[2] == 'D' && p[3] == ' ' && p[4] == 'P' && p[5] == 'T' && p[6] == 'R' && p[7] == ' ') {
+                return addr;
+            }
+        }
+    }
+    return 0;
+}
+unsigned short inw(unsigned short port) {
+    unsigned short result;
+    __asm__ __volatile__("inw %1, %0" : "=a"(result) : "Nd"(port));
+    return result;
+}
+void shutdown() {
+    power_screen("EaxOS is shutting down...", "\nOS is shutting down...\n");
+    unsigned int rsdp_addr = acpi_find_rsdp();
+    if (rsdp_addr != 0) {
+        unsigned int rsdt_addr = *(unsigned int*)(rsdp_addr + 16);
+        if (rsdt_addr != 0 && rsdt_addr < 0x07F00000) {
+            unsigned int rsdt_len = *(unsigned int*)(rsdt_addr + 4);
+            unsigned int entries = (rsdt_len - 36) / 4;
+            unsigned int* table_ptrs = (unsigned int*)(rsdt_addr + 36);
+            for (unsigned int i = 0; i < entries; i++) {
+                unsigned int tbl = table_ptrs[i];
+                if (tbl == 0 || tbl >= 0x07F00000) { continue; }
+                char* sig = (char*)tbl;
+                if (sig[0] == 'F' && sig[1] == 'A' && sig[2] == 'C' && sig[3] == 'P') {
+                    unsigned int dsdt_addr = *(unsigned int*)(tbl + 40);
+                    unsigned int pm1a_cnt = *(unsigned int*)(tbl + 64);
+                    unsigned int pm1b_cnt = *(unsigned int*)(tbl + 68);
+                    unsigned int smi_cmd = *(unsigned int*)(tbl + 48);
+                    unsigned char acpi_enable = *(unsigned char*)(tbl + 52);
+                    if (smi_cmd != 0 && acpi_enable != 0 && (inw((unsigned short)pm1a_cnt) & 1) == 0) {
+                        outb((unsigned short)smi_cmd, acpi_enable);
+                        sleep(50);
+                    }
+                    unsigned short slp_typa = 0;
+                    unsigned short slp_typb = 0;
+                    if (dsdt_addr != 0 && dsdt_addr < 0x07F00000) {
+                        unsigned int dsdt_len = *(unsigned int*)(dsdt_addr + 4);
+                        unsigned char* s5 = (unsigned char*)(dsdt_addr + 36);
+                        unsigned char* s5_end = (unsigned char*)(dsdt_addr + dsdt_len - 8);
+                        while (s5 < s5_end) {
+                            if (s5[0]== '_' && s5[1] == 'S' && s5[2] == '5' && s5[3] == '_') {
+                                s5 += 4;
+                                if (*s5 == 0x12) {
+                                    s5 += 2;
+                                    if (*s5 == 0x0A) { s5++; }
+                                    s5++;
+                                    if (*s5 == 0x0A) { s5++; }
+                                    slp_typa = (*s5) << 10;
+                                    s5++;
+                                    if (*s5 == 0x0A) { s5++; }
+                                    slp_typb = (*s5) << 10;
+                                    break;
+                                }
+                            }
+                            s5++;
+                        }
+                    }
+                    if (pm1a_cnt != 0) {
+                        outw((unsigned short)pm1a_cnt, slp_typa | 0x2000);
+                    }
+                    if (pm1b_cnt != 0) {
+                        outw((unsigned short)pm1b_cnt, slp_typb | 0x2000);
+                    }
+                    sleep(500);
+                }
+            }
+        }
+    }
+    outw(0x604, 0x2000);
+    outw(0xB004, 0x2000);
+    outw(0x4004, 0x3400);
+    sleep(200);
+    error("Power off failed: ACPI power-off is unavailable on this board!");
 }
 void reboot() {
     power_screen("  EaxOS is rebooting...", "\nOS is rebooting...\n");

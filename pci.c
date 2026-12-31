@@ -3,6 +3,7 @@ void outl(unsigned short port, unsigned int data);
 void print_string(char* str, int x, int y, unsigned short color);
 void str_shadow(char* str, int x, int y, unsigned short col);
 void int_str(int num, char* str);
+extern int win2_y;
 unsigned int pci_read_config(unsigned char bus, unsigned char slot, unsigned char func, unsigned char offset) {
     unsigned int address;
     unsigned int lbus = (unsigned int)bus;
@@ -22,13 +23,13 @@ void pci_scan(int txt_x, int txt_y) {
                 unsigned int data = pci_read_config(bus, slot, func, 0);
                 if ((data & 0xFFFF) != 0xFFFF) {
                     unsigned short vendorId = data & 0xFFFF;
-                    unsigned short deviceId = (data >> 16) & 0xFFFF;
                     dev_count++;
                     int_str(vendorId, ven_str);
                     int_str(dev_count, dev_str);
                     str_shadow("PCI Device found! Vendor ID:", txt_x, txt_y, 0xFFFF);
                     str_shadow(ven_str, txt_x + 175, txt_y, 0xFFFF);
-                    if (txt_y < 150 + 400) { txt_y += 15; }
+                    if ((txt_y + 15) < win2_y + 455) { txt_y += 15; }
+                    else { txt_y = win2_y + 250; txt_x += 235; }
                 }
             }
         }

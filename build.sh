@@ -36,30 +36,34 @@ cp doom.elf iso/boot/
 cp doom1.WAD iso/boot/doom1.wad
 
 cat << 'EOF' > iso/boot/grub/grub.cfg
-font=video
-if loadfont /boot/grub/fonts/unicode.pf2 ; then
-    insmod vbe
-    insmod vga
-    insmod gfxterm
-    insmod video_all
-    set gfxmode=1280x720
-    local_video
-    terminal_output gfxterm
-fi
-set timeout=3
-set default=0
-set gfxpayload=keep
 insmod part_msdos
 insmod fat
 insmod ext2
-set gfxmode=1280x720x32,1920x1080x32,1280x800x32,1280x1024x32,1024x768x32,800x600x32,640x480x32,1280x720x16,auto
-set gfxpayload=keep
+insmod all_video
+insmod vbe
+insmod vga
+insmod gfxterm
+
+if loadfont /boot/grub/fonts/unicode.pf2 ; then
+    set gfxmode=1920x1080x32,1280x720x32,1280x1024x32,1024x768x32,800x600x32,auto
+    set gfxpayload=keep
+    terminal_output gfxterm
+else
+    set gfxmode=1920x1080x32,1280x720x32,1280x1024x32,1024x768x32,800x600x32,auto
+    set gfxpayload=keep
+    terminal_output gfxterm
+fi
+
+set timeout=3
+set default=0
+
 menuentry "EaxOS" {
     search --no-floppy --set=root --file /boot/mykernel.bin
-    multiboot /boot/mykernel.bin
-    module /boot/demo.elf
-    module /boot/doom.elf
-    module /boot/doom1.wad
+    set gfxpayload=keep
+    multiboot2 /boot/mykernel.bin
+    module2 /boot/demo.elf
+    module2 /boot/doom.elf
+    module2 /boot/doom1.wad
     boot
 }
 EOF
