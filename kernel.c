@@ -642,6 +642,7 @@ void int_hex(unsigned int num, char* str);
 int was_click = 0;
 int get_cpu_temp();
 int init_hda();
+extern int hda_ready;
 void hda_tick();
 unsigned int last_activity_ms = 0;
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);

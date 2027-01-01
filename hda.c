@@ -178,7 +178,9 @@ void hda_hw_play(unsigned int rate, unsigned int len) {
     hda_w16(sd + 0x12, 0x0011);
     hda_w32(sd + 0x18, (unsigned int)hda_bdl);
     hda_w32(sd + 0x1C, 0);
-    hda_w32(sd, 0x100002);
+    hda_w8(sd + 0x02, 0x10);
+    __asm__ __volatile__("pause");
+    hda_w8(sd + 0x00, 0x02);
     hda_sd = sd;
     hda_stop_ms = pit_ticks_ms + (len * 1000) / rate + 15;
 }
