@@ -7,6 +7,7 @@ extern unsigned char audio_buffer[32768];
 extern volatile unsigned int pit_ticks_ms;
 static unsigned int hda_stop_ms = 0;
 static unsigned int hda_sd = 0;
+static volatile int hda_lock = 0;
 int hda_ready = 0;
 static volatile unsigned char* hda_mmio = 0;
 typedef struct {
@@ -44,11 +45,15 @@ static unsigned int hda_verb(unsigned int cad, unsigned int nid, unsigned int v)
 }
 void hda_tick() {
     if (hda_ready == 1 && hda_stop_ms != 0 && pit_ticks_ms >= hda_stop_ms) {
-        hda_w8(hda_sd, 0);
-        int t = 10000;
-        while ((hda_r8(hda_sd) & 2) && t--) { __asm__ __volatile__("pause"); }
-        hda_w8(hda_sd + 0x03, 0x1C);
-        hda_stop_ms = 0;
+        if (__sync_lock_test_and_set(&hda_lock, 1)) { return; }
+        if (hda_stop_ms != 0 && pit_ticks_ms >= hda_stop_ms) {
+            hda_w8(hda_sd + 0x00, 0x00);
+            int t = 10000;
+            while ((hda_r8(hda_sd + 0x00) & 2) && t--) { __asm__ __volatile__("pause"); }
+            hda_w8(hda_sd + 0x03, 0x1C);
+            hda_stop_ms = 0;
+        }
+        __sync_lock_release(&hda_lock);
     }
 }
 static void hda_codec(unsigned int cad) {
@@ -58,6 +63,10 @@ static void hda_codec(unsigned int cad) {
     unsigned int n_nid = sub & 0xFF;
     for (unsigned int afg = s_nid; afg < s_nid + n_nid; afg++) {
         if ((hda_verb(cad, afg, 0xF0005) & 0xFF) != 1) { continue; }
+        hda_verb(cad, afg, 0x7FF00);
+        sleep(20);
+        hda_verb(cad, afg, 0x70500);
+        sleep(10);
         hda_verb(cad, afg, 0x70500);
         sleep(10);
         unsigned int wi = hda_verb(cad, afg, 0xF0004);
@@ -141,6 +150,7 @@ int init_hda() {
 void hda_hw_play(unsigned int rate, unsigned int len) {
     if (hda_ready == 0 || len == 0 || len > 30720) { return; }
     if (rate == 0) { rate = 11025; }
+    while (__sync_lock_test_and_set(&hda_lock, 1)) { __asm__ __volatile__("pause"); }
     unsigned int sd = 0x80 + (((hda_r16(0x00) >> 8) & 0x0F) * 0x20);
     hda_w8(sd, 0);
     int t = 10000;
@@ -183,4 +193,5 @@ void hda_hw_play(unsigned int rate, unsigned int len) {
     hda_w8(sd + 0x00, 0x02);
     hda_sd = sd;
     hda_stop_ms = pit_ticks_ms + (len * 1000) / rate + 15;
+    __sync_lock_release(&hda_lock);
 }

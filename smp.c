@@ -53,7 +53,6 @@ void ap_main() {
     }
     smp_ap_running = 1;
     while (1) {
-        hda_tick();
         if (aq_tail != aq_head) {
             unsigned int idx = aq_tail % AUDIO_QUEUE_SIZE;
             if (audio_queue[idx].ready == 1) {
