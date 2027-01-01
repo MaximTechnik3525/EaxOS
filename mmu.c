@@ -110,14 +110,19 @@ void init_mmu() {
         serial_print("\nMMU disabled!\n");
     }
 }
-unsigned int mmio_page_table[1024] __attribute__((aligned(4096)));
+unsigned int mmio_page_tables[8][1024] __attribute__((aligned(4096)));
+int mmio_pt_count = 0;
 void map_mmio_region(unsigned int phys_addr) {
     unsigned int base = phys_addr & 0xFFC00000;
     unsigned int dir_idx = base >> 22;
+    if (dir_idx < 32) { return; }
+    if ((page_directory[dir_idx] & 1) != 0) { return; }
+    if (mmio_pt_count >= 8) { return; }
+    unsigned int* pt = mmio_page_tables[mmio_pt_count++];
     for (int p = 0; p < 1024; p++) {
-        mmio_page_table[p] = (base + p * 0x1000) | 0x13;
+        pt[p] = (base + p * 0x1000) | 0x13;
     }
-    page_directory[dir_idx] = ((unsigned int)mmio_page_table) | 0x13;
+    page_directory[dir_idx] = ((unsigned int)pt) | 0x13;
     __asm__ __volatile__("movl %%cr3, %%eax; movl %%eax, %%cr3" ::: "eax", "memory");
 }
 unsigned char inb(unsigned short port);

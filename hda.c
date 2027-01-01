@@ -45,6 +45,9 @@ static unsigned int hda_verb(unsigned int cad, unsigned int nid, unsigned int v)
 void hda_tick() {
     if (hda_ready == 1 && hda_stop_ms != 0 && pit_ticks_ms >= hda_stop_ms) {
         hda_w8(hda_sd, 0);
+        int t = 10000;
+        while ((hda_r8(hda_sd) & 2) && t--) { __asm__ __volatile__("pause"); }
+        hda_w8(hda_sd + 0x03, 0x1C);
         hda_stop_ms = 0;
     }
 }
@@ -160,6 +163,9 @@ void hda_hw_play(unsigned int rate, unsigned int len) {
     hda_bdl[1].addr = (unsigned long long)(unsigned int)hda_zero;
     hda_bdl[1].len = 2048;
     hda_bdl[1].ioc = 0;
+    hda_w8(sd + 0x03, 0x1C);
+    hda_w32(sd + 0x18, 0);
+    hda_w32(sd + 0x1C, 0);
     hda_w8(sd, 1);
     t = 10000;
     while (((hda_r8(sd) & 1) == 0) && t--) { __asm__ __volatile__("pause"); }

@@ -36,9 +36,24 @@ static inline void lapic_write(unsigned int reg, unsigned int val) {
 static inline unsigned int lapic_read(unsigned int reg) {
     return *(volatile unsigned int*)(LAPIC_BASE + reg);
 }
+extern unsigned int page_directory[1024];
+extern int mmu_enabled;
+void hda_tick();
 void ap_main() {
+    if (mmu_enabled == 1) {
+        __asm__ __volatile__(
+            "movl %0, %%cr3\n\t"
+            "movl %%cr0, %%eax\n\t"
+            "orl $0x80000000, %%eax\n\t"
+            "movl %%eax, %%cr0"
+            :
+            : "r"(page_directory)
+            : "eax", "memory"
+        );
+    }
     smp_ap_running = 1;
     while (1) {
+        hda_tick();
         if (aq_tail != aq_head) {
             unsigned int idx = aq_tail % AUDIO_QUEUE_SIZE;
             if (audio_queue[idx].ready == 1) {

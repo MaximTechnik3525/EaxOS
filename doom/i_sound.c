@@ -130,11 +130,10 @@ static void InitSfxModule(boolean use_sfx_prefix)
 
 // Initialize music according to snd_musicdevice.
 
+extern music_module_t eaxos_music_module;
 static void InitMusicModule(void)
 {
-#ifdef FEATURE_SOUND
-    music_module = &DG_music_module;
-#endif /* FEATURE_SOUND */
+    music_module = &eaxos_music_module;
 }
 
 //

@@ -8,9 +8,26 @@
 static eaxos_api_t* sys_api;
 static unsigned int ticks_ms = 0;
 static int doom_running = 1;
+static unsigned int sfx_end_tick = 0;
+typedef struct {
+    const unsigned char* data;
+    unsigned int len;
+    unsigned int pos;
+    unsigned int rate;
+    int vol;
+    int active;
+} sfx_chan_t;
+static sfx_chan_t sfx_ch[4];
 static snddevice_t eaxos_devs[] = { SNDDEVICE_SB, SNDDEVICE_PCSPEAKER };
-static boolean I_EaxOS_Init(boolean p) { (void)p; return true; }
-static void I_EaxOS_Shut(void) { if (sys_api) sys_api->no_sound(); }
+static boolean I_EaxOS_Init(boolean p) {
+    (void)p;
+    for (int i = 0; i < 4; i++) { sfx_ch[i].active = 0; }
+    return true;
+}
+static void I_EaxOS_Shut(void) {
+    for (int i = 0; i < 4; i++) { sfx_ch[i].active = 0; }
+    if (sys_api) { sys_api->no_sound(); }
+}
 static int I_EaxOS_Lump(sfxinfo_t *sfx) {
     char name[16];
     extern int snprintf(char* s, size_t n, const char* f, ...);
@@ -18,34 +35,32 @@ static int I_EaxOS_Lump(sfxinfo_t *sfx) {
     return W_CheckNumForName(name);
 }
 static void I_EaxOS_Upd(void) {}
-static void I_EaxOS_Par(int c, int v, int s) { (void)c, (void)v, (void)s; }
-static boolean I_EaxOS_Play(int c) { (void)c; return false; }
+static void I_EaxOS_Par(int c, int v, int s) {
+    (void)s;
+    if (c >= 0 && c < 4) { sfx_ch[c].vol = v; }
+}
+static boolean I_EaxOS_Play(int c) {
+    if (c >= 0 && c < 4 && sfx_ch[c].active) { return true; }
+    return false;
+}
 static int I_EaxOS_Start(sfxinfo_t *sfx, int ch, int vol, int sep) {
-    if (!sys_api || !sfx || sfx->lumpnum < 0) {
-        return -1;
-    }
+    (void)sep;
+    if (!sys_api || !sfx || sfx->lumpnum < 0 || ch < 0 || ch >= 4) { return -1; }
     int len = W_LumpLength(sfx->lumpnum);
     const unsigned char* d = (const unsigned char*)W_CacheLumpNum(sfx->lumpnum, 1);
-    if (!d || len <= 8) return -1;
-    if (d[0] == 0 && d[1] == 0) {
-        int count = d[2] | (d[3] << 8);
-        if (count > len - 4) count = len - 4;
-        int step = (count > 12) ? (count / 12) : 1;
-        for (int i = 0; i < count; i += step) {
-            unsigned char t = d[4 + i];
-            if (t == 0) sys_api->no_sound();
-            else sys_api->play_sound(140 + t * 32);
-            sys_api->sleep(2);
-        }
-    } else if (d[0] == 3 && d[1] == 0) {
+    if (!d || len <= 32) { return -1; }
+    if (d[0] == 3 && d[1] == 0) {
         unsigned int rate = d[2] | (d[3] << 8);
         unsigned int dmx_len = d[4] | (d[5] << 8) | (d[6] << 16) | (d[7] << 24);
         if (dmx_len > (unsigned int)(len - 8)) { dmx_len = len - 8; }
-        if (rate == 0) {
-            rate = 11025;
-        }
-        if (sys_api->play_pcm && dmx_len > 32) {
-            sys_api->play_pcm((unsigned char*)(d + 24), dmx_len - 32, rate);
+        if (rate == 0) { rate = 11025; }
+        if (dmx_len > 32) {
+            sfx_ch[ch].data = d + 24;
+            sfx_ch[ch].len = dmx_len - 32;
+            sfx_ch[ch].pos = 0;
+            sfx_ch[ch].rate = rate;
+            sfx_ch[ch].vol = vol;
+            sfx_ch[ch].active = 1;
         }
     }
     return ch;
@@ -53,6 +68,187 @@ static int I_EaxOS_Start(sfxinfo_t *sfx, int ch, int vol, int sep) {
 sound_module_t eaxos_pcspeaker_module = {
     eaxos_devs, 2, I_EaxOS_Init, I_EaxOS_Shut, I_EaxOS_Lump,
     I_EaxOS_Upd, I_EaxOS_Par, I_EaxOS_Start, I_EaxOS_Upd, I_EaxOS_Play, NULL
+};
+static unsigned char* mus_data = 0;
+static unsigned int mus_len = 0;
+static unsigned int mus_start = 0;
+static unsigned int mus_pos = 0;
+static int mus_playing = 0;
+static int mus_loop = 0;
+static int mus_vol = 64;
+static unsigned int mus_delay_ticks = 0;
+static unsigned int mix_last_tick = 0;
+static int mus_ch_note[16];
+static int mus_ch_env[16];
+static unsigned int mus_ch_phase[16];
+static unsigned char mix_pcm[2048];
+static const unsigned short midi_freq[128] = {
+    8,9,9,10,10,11,12,12,13,14,15,15,16,17,18,19,21,22,23,25,26,28,29,31,
+    33,35,37,39,41,44,46,49,52,55,58,62,65,69,73,78,82,87,93,98,104,110,117,123,
+    131,139,147,156,165,175,185,196,208,220,233,247,262,277,294,311,330,349,370,392,415,440,466,494,
+    523,554,587,622,659,698,740,784,831,880,932,988,1047,1109,1175,1245,1319,1397,1480,1568,1661,1760,1865,1976,
+    2093,2217,2349,2489,2637,2794,2960,3136,3322,3520,3729,3951,4186,4435,4699,4978,5274,5588,5920,6272,6645,7040,7459,7902,
+    8372,8870,9397,9956,10548,11175,11840,12544
+};
+static boolean I_Mus_Init(void) {
+    for (int i = 0; i < 16; i++) { mus_ch_note[i] = -1; mus_ch_env[i] = 0; mus_ch_phase[i] = 0; }
+    return true;
+}
+static void I_Mus_Shut(void) { mus_playing = 0; }
+static void I_Mus_Vol(int v) { mus_vol = v; }
+static void I_Mus_Pause(void) { mus_playing = 0; }
+static void I_Mus_Resume(void) { mus_playing = 1; }
+static void* I_Mus_Reg(void* data, int len) {
+    unsigned char* p = (unsigned char*)data;
+    if (!p || len < 16 || p[0] != 'M' || p[1] != 'U' || p[2] != 'S' || p[3] != 0x1A) { return NULL; }
+    mus_data = p;
+    mus_len = (unsigned int)len;
+    mus_start = p[6] | (p[7] << 8);
+    mus_pos = mus_start;
+    for (int i = 0; i < 16; i++) { mus_ch_note[i] = -1; mus_ch_env[i] = 0; }
+    return data;
+}
+static void I_Mus_Unreg(void* h) { (void)h; mus_playing = 0; mus_data = 0; }
+static void I_Mus_Play(void* h, boolean looping) {
+    if (!h) { return; }
+    mus_pos = mus_start;
+    mus_loop = looping ? 1 : 0;
+    mus_delay_ticks = 0;
+    mix_last_tick = ticks_ms;
+    for (int i = 0; i < 16; i++) { mus_ch_note[i] = -1; mus_ch_env[i] = 0; }
+    mus_playing = 1;
+}
+static void I_Mus_Stop(void) { mus_playing = 0; }
+static boolean I_Mus_IsPlaying(void) { return mus_playing ? true : false; }
+static void I_Mus_Poll(void) {
+    if (!sys_api || !sys_api->play_pcm) { return; }
+    unsigned int elapsed = ticks_ms - mix_last_tick;
+    if (elapsed < 70) { return; }
+    if (elapsed > 140) { elapsed = 100; }
+    mix_last_tick = ticks_ms;
+    unsigned int rate = 11025;
+    unsigned int samples = (rate * elapsed) / 1000;
+    if (samples > 1600) { samples = 1600; }
+    int has_sfx = 0;
+    for (int c = 0; c < 4; c++) { if (sfx_ch[c].active) { has_sfx = 1; } }
+    if (!mus_playing && !has_sfx) { return; }
+    for (unsigned int i = 0; i < samples; i++) { mix_pcm[i] = 128; }
+    if (mus_playing && mus_data && mus_vol > 0) {
+        unsigned int out_i = 0;
+        while (out_i < samples) {
+            if (mus_delay_ticks == 0) {
+                while (mus_pos < mus_len) {
+                    unsigned char ev = mus_data[mus_pos++];
+                    unsigned char ch = ev & 0x0F;
+                    unsigned char type = (ev >> 4) & 0x07;
+                    unsigned char last = (ev >> 7) & 1;
+                    if (type == 0) {
+                        if (mus_pos < mus_len) { mus_pos++; }
+                        mus_ch_note[ch] = -1;
+                        mus_ch_env[ch] = 0;
+                    }
+                    else if (type == 1) {
+                        if (mus_pos < mus_len) {
+                            unsigned char nb = mus_data[mus_pos++];
+                            if (nb & 0x80) { if (mus_pos < mus_len) { mus_pos++; } }
+                            if (ch != 15) {
+                                mus_ch_note[ch] = nb & 0x7F;
+                                mus_ch_env[ch] = 42;
+                            }
+                        }
+                    }
+                    else if (type == 2 || type == 3) {
+                        if (mus_pos < mus_len) { mus_pos++; }
+                    }
+                    else if (type == 4) {
+                        if (mus_pos + 1 < mus_len) { mus_pos += 2; }
+                    }
+                    else if (type == 6) {
+                        if (mus_loop) {
+                            mus_pos = mus_start;
+                            for (int i = 0; i < 16; i++) { mus_ch_note[i] = -1; mus_ch_env[i] = 0; }
+                        }
+                        else { mus_playing = 0; }
+                        break;
+                    }
+                    if (last) {
+                        unsigned int d = 0;
+                        while (mus_pos < mus_len) {
+                            unsigned char b = mus_data[mus_pos++];
+                            d = (d << 7) | (b & 0x7F);
+                            if ((b & 0x80) == 0) { break; }
+                        }
+                        mus_delay_ticks = d;
+                        break;
+                    }
+                }
+                if (mus_pos >= mus_len) {
+                    if (mus_loop) { mus_pos = mus_start; }
+                    else { mus_playing = 0; }
+                }
+                if (!mus_playing) { break; }
+            }
+            unsigned int chunk = (mus_delay_ticks > 0) ? ((mus_delay_ticks * rate) / 140) : 78;
+            if (chunk == 0) { chunk = 78; }
+            if (out_i + chunk > samples) {
+                unsigned int used_ticks = ((samples - out_i) * 140) / rate;
+                if (used_ticks == 0 && mus_delay_ticks > 0) { used_ticks = 1; }
+                if (mus_delay_ticks >= used_ticks) { mus_delay_ticks -= used_ticks; }
+                else { mus_delay_ticks = 0; }
+                chunk = samples - out_i;
+            }
+            else {
+                mus_delay_ticks = 0;
+            }
+            for (unsigned int k = 0; k < chunk && out_i < samples; k++, out_i++) {
+                int mix = 0;
+                for (int c = 0; c < 15; c++) {
+                    int n = mus_ch_note[c];
+                    if (n >= 24 && n < 108 && mus_ch_env[c] > 0) {
+                        unsigned int f = midi_freq[n];
+                        mus_ch_phase[c] += f;
+                        unsigned int p = mus_ch_phase[c] % rate;
+                        int env = mus_ch_env[c];
+                        int saw = (int)((p * (unsigned int)(env * 2)) / rate) - env;
+                        mix += saw;
+                        if ((out_i & 127) == 0 && mus_ch_env[c] > 12) { mus_ch_env[c]--; }
+                    }
+                }
+                mix = (mix * mus_vol) / 80;
+                int val = (int)mix_pcm[out_i] + mix;
+                if (val < 0) { val = 0; }
+                if (val > 255) { val = 255; }
+                mix_pcm[out_i] = (unsigned char)val;
+            }
+        }
+    }
+    for (int c = 0; c < 4; c++) {
+        if (!sfx_ch[c].active) { continue; }
+        for (unsigned int i = 0; i < samples; i++) {
+            unsigned int s_idx = sfx_ch[c].pos + (i * sfx_ch[c].rate) / rate;
+            if (s_idx >= sfx_ch[c].len) {
+                sfx_ch[c].active = 0;
+                break;
+            }
+            int s = ((int)sfx_ch[c].data[s_idx] - 128);
+            s = (s * sfx_ch[c].vol) / 127;
+            int val = (int)mix_pcm[i] + s;
+            if (val < 0) { val = 0; }
+            if (val > 255) { val = 255; }
+            mix_pcm[i] = (unsigned char)val;
+        }
+        if (sfx_ch[c].active) {
+            sfx_ch[c].pos += (samples * sfx_ch[c].rate) / rate;
+            if (sfx_ch[c].pos >= sfx_ch[c].len) { sfx_ch[c].active = 0; }
+        }
+    }
+    sys_api->play_pcm(mix_pcm, samples, rate);
+}
+static snddevice_t eaxos_mus_devs[] = { SNDDEVICE_SB, SNDDEVICE_ADLIB, SNDDEVICE_GENMIDI };
+music_module_t eaxos_music_module = {
+    eaxos_mus_devs, 3, I_Mus_Init, I_Mus_Shut, I_Mus_Vol,
+    I_Mus_Pause, I_Mus_Resume, I_Mus_Reg, I_Mus_Unreg, I_Mus_Play,
+    I_Mus_Stop, I_Mus_IsPlaying, I_Mus_Poll
 };
 void DG_Init() {
     ticks_ms = 0;
@@ -79,7 +275,7 @@ void DG_DrawFrame() {
         }
     }
     sys_api->update_screen();
-    sys_api->sleep(12);
+    sys_api->sleep(8);
     ticks_ms += 16;
 }
 void DG_SleepMs(uint32_t ms) {
@@ -366,8 +562,8 @@ void _start(eaxos_api_t* api) {
     }
     api->print_string("Loading DOOM (Shareware)...", 9, 9, 0x0000);
     api->print_string("Loading DOOM (Shareware)...", 10, 10, 0xF800);
-    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [F12] - Exit to EaxOS.", 9, 24, 0x0000);
-    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [F12] - Exit to EaxOS.", 10, 25, 0x07FF);
+    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [TAB] - Map, [Shift] - Sprint, [F12] - Exit to EaxOS.", 9, 24, 0x0000);
+    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [TAB] - Map, [Shift] - Sprint, [F12] - Exit to EaxOS.", 8, 23, 0x07FF);
     api->update_screen();
         char dbg[64];
     extern int snprintf(char* str, size_t size, const char* format, ...);
@@ -379,8 +575,8 @@ void _start(eaxos_api_t* api) {
         api->print_string("ERROR: WAD NOT LOADED BY GRUB!", 20, 60, 0xF800);
     }
     api->update_screen();
-    char* argv[] = {"doom", "-iwad", "doom1.wad", "-sfxvolume", "15"};
-    doomgeneric_Create(5, argv);
+    char* argv[] = {"doom", "-iwad", "doom1.wad", "-sfxvolume", "15", "-musicvolume", "14"};
+    doomgeneric_Create(7, argv);
     while (doom_running) {
         doomgeneric_Tick();
     }
