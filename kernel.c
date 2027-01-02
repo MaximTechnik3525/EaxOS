@@ -266,7 +266,7 @@ unsigned char net_icon[12][12] = {
 unsigned char synth_icon[12][12] = {
     {0,0,0,0,0,0,0,0,0,0,0,0},
     {0,1,1,1,1,1,1,1,1,1,1,0},
-    {0,1,4,4,4,4,4,4,4,4,1,0},
+    {0,1,2,2,2,2,2,2,2,2,1,0},
     {0,1,2,2,3,2,3,2,2,3,1,0},
     {0,1,2,2,3,2,3,2,2,3,1,0},
     {0,1,2,2,3,2,3,2,2,3,1,0},
@@ -2891,9 +2891,6 @@ void render_win() {
 						if (((x + y) & 1) == 0) { gfx_memory[y * x_render + x] = 0x10A2; }
 						else { continue; }
 					}
-					else if (y < win2_y + 43 && explorer_opened == 1) {
-						gfx_memory[y * x_render + x] = 0x7BEF;
-					}
 					else if (pong_opened == 1) {
 						if (y < win2_y + 203) { gfx_memory[y * x_render + x] = 0x0841; }
 						else if (y < win2_y + 380) { gfx_memory[y * x_render + x] = 0x10A2; }
@@ -3078,14 +3075,15 @@ void render_win() {
 			print_string("/509b", 1065, 182, 0xFFFF);
 		}
 		else if (explorer_opened == 1) {
+            glass_card(win2_x + 1, win2_y + 15, end_x - 1, win2_y + 37);
             glass_card(win2_x + 1, win2_y + 448, end_x - 1, end_y - 1);
             str_shadow("Information", win2_x + 10, win2_y + 454, 0xFFFF);
             str_shadow("[1-0]-Open, Shift+[F]-Format, Shift+[1-0]-Delete, Ctrl+[1-0]-Copy, [ESC]-Close.", win2_x + 10, win2_y + 483, 0xFFFF);
 			str_shadow("Explorer", win2_x + 7, win2_y + 5, 0xFFFF);
-			str_shadow("File:", win2_x + 19, win2_y + 28, 0xFFFF);
-			str_shadow("ID / Sector:", win2_x + 279, win2_y + 28, 0xFFFF);
-			str_shadow("Size:", win2_x + 565, win2_y + 28, 0xFFFF);
-			str_shadow("Type:", win2_x + 700, win2_y + 28, 0xFFFF);
+			str_shadow("File:", win2_x + 19, win2_y + 22, 0xFFFF);
+			str_shadow("ID / Sector:", win2_x + 279, win2_y + 22, 0xFFFF);
+			str_shadow("Size:", win2_x + 565, win2_y + 22, 0xFFFF);
+			str_shadow("Type:", win2_x + 700, win2_y + 22, 0xFFFF);
 		}
 		else if (power_opened == 1) {
             glass_card(win2_x + 16, win2_y + 24, win2_x + win2_w - 16, win2_y + 114);
@@ -3188,6 +3186,10 @@ void render_win() {
 			if (sound == 0) {
 				print_string("WARNING: system sound is off! Enable it in the control panel.", win2_x + 135, win2_y + 45, 0xF800);
 			}
+            else if (hda_ready == 1) {
+                print_string("Intel HDA sound: KEYS [1 - 0] to play notes (Hold to sustain)", win2_x + 135, win2_y + 34, 0x07FF);
+				print_string("FX: [A, S, D, F, G, H]", win2_x + 135, win2_y + 54, 0x87E0);
+            }
 			else if (sb16_ready == 1) {
 				print_string("SB16 sound: KEYS [1 - 0] to play notes (Hold to sustain)", win2_x + 135, win2_y + 34, 0x07FF);
 				print_string("FX: [A, S, D, F, G, H]", win2_x + 135, win2_y + 54, 0x87E0);
@@ -5009,7 +5011,6 @@ void draw_synthbtn(int txt_pos_x, int txt_pos_y) {
                 if (pixel_type2 == 1) { gfx_memory[screen_y * x_render + screen_x] = 0x5182; }
                 else if (pixel_type2 == 2) { gfx_memory[screen_y * x_render + screen_x] = 0xFFFF; }
                 else if (pixel_type2 == 3) { gfx_memory[screen_y * x_render + screen_x] = 0x0000; }
-                else if (pixel_type2 == 4) { gfx_memory[screen_y * x_render + screen_x] = 0x07FF; }
             }
         }
     }
