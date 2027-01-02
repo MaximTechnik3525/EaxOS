@@ -1,5 +1,5 @@
 ========================================================================
-               EaxOS v4.3 - OFFICIAL SCRIPTING DOCUMENTATION
+               EaxOS v4.4 - OFFICIAL SCRIPTING DOCUMENTATION
 ========================================================================
 
 HOW TO CREATE AND RUN A SCRIPT:
@@ -11,7 +11,7 @@ HOW TO CREATE AND RUN A SCRIPT:
 IMPORTANT NOTES:
 * Maximum script size is 509 characters.
 * The "#" symbol is a strict separator for command arguments (for example: setx#512).
-* Warning: EaxOS 4.3 gives scripts direct access to system memory, CPU interrupts, and hardware ports. Incorrect coordinates or infinite loops can crash the system. Use at your own risk!
+* Warning: EaxOS 4.4 gives scripts direct access to system memory, CPU interrupts, and hardware ports. Incorrect coordinates or infinite loops can crash the system. Use at your own risk!
 
 ------------------------------------------------------------------------
 1. LOOPS
@@ -50,6 +50,7 @@ Commands for setting active drawing color and rendering shapes, text, and window
 * vcol               - Sets the active RGB565 drawing color dynamically from current variables (R = X, G = Y, B = Z).
 * rect#X#Y#W#H       - Draws a filled rectangle at (X, Y) with width W and height H using the active color.
 * crect#x#y#W#H      - Draws a filled rectangle at current (X, Y) coordinates with width W and height H using the active color.
+* gcard#X1#Y1#X2#Y2  - Draws a Clear Glass UI card from (X1, Y1) to (X2, Y2).
 * outt#TEXT#X#Y      - Prints TEXT (supports spaces and newlines) at (X, Y) using the active color.
 * win                - Opens a standard Clear Glass application window frame.
 * fscr#W#H           - Fills a screen area from (0, 0) to width W and height H with light window background color.
@@ -68,9 +69,9 @@ Commands for managing the desktop environment, color themes, and kernel states.
 * stc                - Sets system state to Critical / Locked input (drag = 2).
 
 ------------------------------------------------------------------------
-5. SOUND (PC SPEAKER)
+5. SOUND
 ------------------------------------------------------------------------
-Direct hardware control of the motherboard PC Speaker.
+Hardware audio playback via Intel HDA, Sound Blaster 16, or PC Speaker.
 * snd#FREQ1#FREQ2#MS  - Plays a dual-voice Sound Blaster 16 DMA chord at FREQ1 and FREQ2 (Hz) for MS (milliseconds) (set FREQ2 to 0 for a single tone).
 * scoin               - Plays the classic two-tone coin pickup sound effect.
 
@@ -91,5 +92,5 @@ Keyboard input, timing, storage, serial output, crash diagnostics, and power com
 
 ------------------------------------------------------------------------
 EXAMPLE SCRIPT (Copy into Notepad and press F3):
-#app# win col#0#0#0 outt#Hello World from EaxOS!#180#210 col#31#20#0 rect#180#235#120#40 uart#Script_started!# beep#800#100 scoin
+#app# win col#0#0#0 outt#Hello World from EaxOS!#180#210 col#31#20#0 rect#180#235#120#40 uart#Script_started!# snd#800#100#100 scoin
 ========================================================================

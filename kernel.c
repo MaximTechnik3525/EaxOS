@@ -2318,7 +2318,21 @@ void execute_commands(char* str) {
     for (int loop = 0; loop < loops; loop++) {
         i = 0;
     while (str[i] != '\0') {
-        if (str[i] == 's' && str[i+1] == 'e' && str[i+2] == 't' && str[i+3] == 'x' && str[i+4] == '#') {
+        if (str[i] == 'g' && str[i+1] == 'c' && str[i+2] == 'a' && str[i+3] == 'r' && str[i+4] == 'd' && str[i+5] == '#') {
+            char* arg_ptr = &str[i+6];
+            int x = parse_number(&arg_ptr);
+            int y = parse_number(&arg_ptr);
+            int end_x = parse_number(&arg_ptr);
+            int end_y = parse_number(&arg_ptr);
+            if (x >= 0 && end_x <= x_render && end_x > x) {
+                if (y >= 0 && end_y <= y_render && end_y > y) {
+                    glass_card(x, y, end_x, end_y);
+                }
+            }
+            i = (int)(arg_ptr - str);
+            continue;
+        }
+        else if (str[i] == 's' && str[i+1] == 'e' && str[i+2] == 't' && str[i+3] == 'x' && str[i+4] == '#') {
             char* arg_ptr = &str[i+5];
             int get_x = parse_number(&arg_ptr);
             if (get_x >= 0 && get_x < x_render) {
