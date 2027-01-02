@@ -727,7 +727,7 @@ unsigned short get_bg_color(int y) {
     return 0x10A2;
 }
 void kmain(unsigned long multiboot_info_address, unsigned long magic) {
-    os_start(multiboot_info_address, magic); draw_window(); drag = 0; //start of os, desktop render
+    os_start(multiboot_info_address, magic); draw_window(); serial_print("\nOS loaded!\n"); drag = 0; //start of os, desktop render
     last_activity_ms = pit_ticks_ms;
     unsigned char packet[3];
     int pkt_idx = 0;
@@ -2004,11 +2004,48 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     print_string("Mouse initialized!", 10, 135, 0xFFFF);
     update_screen();
     sleep(1300);
+    char res_th[16] = {0};
+    if (disk_exists == 1) {
+        write("ATA/SATA driver and EaxFS4 OK!", 5011);
+        read(5011, fs_msg);
+        read(5015, res_th);
+    }
+    if (str_cmp(res_th, "1")) { theme = 1; }
+    else if (str_cmp(res_th, "2")) { theme = 2; }
+    else if (str_cmp(res_th, "3")) { theme = 3; }
+    else if (str_cmp(res_th, "4")) { theme = 4; }
+    else if (str_cmp(res_th, "5")) { theme = 5; }
+    else if (str_cmp(res_th, "6")) { theme = 6; }
+    else if (str_cmp(res_th, "7")) { theme = 7; }
+    else if (str_cmp(res_th, "8")) { theme = 8; }
+    else if (str_cmp(res_th, "9")) { theme = 9; }
+    else if (str_cmp(res_th, "10")) { theme = 10; }
+    else if (str_cmp(res_th, "11")) { theme = 11; }
+    else if (str_cmp(res_th, "12")) { theme = 12; }
+    else if (str_cmp(res_th, "13")) { theme = 13; }
+    else if (str_cmp(res_th, "14")) { theme = 14; }
+    else if (str_cmp(res_th, "15")) { theme = 15; }
+    else if (str_cmp(res_th, "16")) { theme = 16; }
+    else if (str_cmp(res_th, "17")) { theme = 17; }
+    else if (str_cmp(res_th, "18")) { theme = 18; }
+    else if (str_cmp(res_th, "19")) { theme = 19; }
+    else if (str_cmp(res_th, "20")) { theme = 20; }
+    else if (str_cmp(res_th, "21")) { theme = 21; }
+    else if (str_cmp(res_th, "22")) { theme = 22; }
+    else if (str_cmp(res_th, "23")) { theme = 23; }
+    else if (str_cmp(res_th, "24")) { theme = 24; }
+    else if (str_cmp(res_th, "25")) { theme = 25; }
+    else {
+        unsigned int tsc_low = 0;
+        __asm__ __volatile__("rdtsc" : "=a"(tsc_low) : : "edx");
+        unsigned int sec_now = bcd_to_binary(read_rtc_register(0x00));
+        theme = ((tsc_low ^ (sec_now * 7)) % 25) + 1;
+    }
     if (so_screen == 1) {
     for (int y = 0; y < y_render; y++) {
         int row_offset = (y << 10) + (y << 8);
         for (int x = 0; x < x_render; x++) {
-            unsigned short row_color3 = rgb565(y / 100, y / 45, y / 85);
+            unsigned short row_color3 = get_bg_color(y);
             gfx_memory[row_offset + x] = row_color3;
         }
     }
@@ -2093,43 +2130,6 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
     }
     get_cpu(cpu_name);
     int_str(ram_mb, ram);
-    char res_th[16] = {0};
-    if (disk_exists == 1) {
-        write("ATA/SATA driver and EaxFS4 OK!", 5011);
-        read(5011, fs_msg);
-        read(5015, res_th);
-    }
-    if (str_cmp(res_th, "1")) { theme = 1; }
-    else if (str_cmp(res_th, "2")) { theme = 2; }
-    else if (str_cmp(res_th, "3")) { theme = 3; }
-    else if (str_cmp(res_th, "4")) { theme = 4; }
-    else if (str_cmp(res_th, "5")) { theme = 5; }
-    else if (str_cmp(res_th, "6")) { theme = 6; }
-    else if (str_cmp(res_th, "7")) { theme = 7; }
-    else if (str_cmp(res_th, "8")) { theme = 8; }
-    else if (str_cmp(res_th, "9")) { theme = 9; }
-    else if (str_cmp(res_th, "10")) { theme = 10; }
-    else if (str_cmp(res_th, "11")) { theme = 11; }
-    else if (str_cmp(res_th, "12")) { theme = 12; }
-    else if (str_cmp(res_th, "13")) { theme = 13; }
-    else if (str_cmp(res_th, "14")) { theme = 14; }
-    else if (str_cmp(res_th, "15")) { theme = 15; }
-    else if (str_cmp(res_th, "16")) { theme = 16; }
-    else if (str_cmp(res_th, "17")) { theme = 17; }
-    else if (str_cmp(res_th, "18")) { theme = 18; }
-    else if (str_cmp(res_th, "19")) { theme = 19; }
-    else if (str_cmp(res_th, "20")) { theme = 20; }
-    else if (str_cmp(res_th, "21")) { theme = 21; }
-    else if (str_cmp(res_th, "22")) { theme = 22; }
-    else if (str_cmp(res_th, "23")) { theme = 23; }
-    else if (str_cmp(res_th, "24")) { theme = 24; }
-    else if (str_cmp(res_th, "25")) { theme = 25; }
-    else {
-        unsigned int tsc_low = 0;
-        __asm__ __volatile__("rdtsc" : "=a"(tsc_low) : : "edx");
-        unsigned int sec_now = bcd_to_binary(read_rtc_register(0x00));
-        theme = ((tsc_low ^ (sec_now * 7)) % 25) + 1;
-    }
 }
 
 void kaleidoscope() {
