@@ -185,7 +185,7 @@ void hda_hw_play(unsigned int rate, unsigned int len) {
     for (unsigned int i = 0; i < frames; i++) {
         unsigned int idx = (i * rate) / 48000;
         if (idx >= len) { idx = len - 1; }
-        short s16 = (short)(((int)src[idx] - 128) << 7);
+        short s16 = (short)(((int)src[idx] - 128) << 8);
         unsigned int f_idx = (start_frame + i) & (HDA_RING_FRAMES - 1);
         hda_ring[f_idx * 2] = s16;
         hda_ring[f_idx * 2 + 1] = s16;

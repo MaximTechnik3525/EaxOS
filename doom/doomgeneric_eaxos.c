@@ -560,10 +560,10 @@ void _start(eaxos_api_t* api) {
             sys_api->back_buffer[y * sys_api->screen_w + x] = 0x10A2;
         }
     }
-    api->print_string("Loading DOOM (Shareware)...", 9, 9, 0x0000);
+    api->print_string("Loading DOOM (Shareware)...", 11, 11, 0x0000);
     api->print_string("Loading DOOM (Shareware)...", 10, 10, 0xF800);
-    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [TAB] - Map, [Shift] - Sprint, [F12] - Exit to EaxOS.", 9, 24, 0x0000);
-    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [TAB] - Map, [Shift] - Sprint, [F12] - Exit to EaxOS.", 8, 23, 0x07FF);
+    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [TAB] - Map, [Shift] - Sprint, [F12] - Exit to EaxOS.", 11, 24, 0x0000);
+    api->print_string("Controls: [WASD/ARROWS/MOUSE] - Move, [CTRL/LMB] - Fire, [SPACE] - Use, [1-7] - Change weapon, [TAB] - Map, [Shift] - Sprint, [F12] - Exit to EaxOS.", 10, 23, 0x07FF);
     api->update_screen();
         char dbg[64];
     extern int snprintf(char* str, size_t size, const char* format, ...);
@@ -575,7 +575,7 @@ void _start(eaxos_api_t* api) {
         api->print_string("ERROR: WAD NOT LOADED BY GRUB!", 20, 60, 0xF800);
     }
     api->update_screen();
-    char* argv[] = {"doom", "-iwad", "doom1.wad", "-sfxvolume", "15", "-musicvolume", "14"};
+    char* argv[] = {"doom", "-iwad", "doom1.wad", "-sfxvolume", "15", "-musicvolume", "6"};
     doomgeneric_Create(7, argv);
     while (doom_running) {
         doomgeneric_Tick();

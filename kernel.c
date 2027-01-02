@@ -2987,9 +2987,9 @@ void render_win() {
             }
         }
         if (notepad_opened == 0 && pong_opened == 0 && cube_opened == 0 && net_opened == 0 && pass_opened == 0 && k_opened == 0 && calc_opened == 0) {
-            print_string("x", end_x - 19, win2_y + 2, 0x0000);
-            print_string("x", end_x - 18, win2_y + 3, 0x0000);
-            print_string("x", end_x - 20, win2_y + 1, 0xFFFF);
+            print_string("x", end_x - 19, win2_y + 3, 0x0000);
+            print_string("x", end_x - 18, win2_y + 4, 0x0000);
+            print_string("x", end_x - 20, win2_y + 2, 0xFFFF);
         }
 		if (help_opened == 1) {
             glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
