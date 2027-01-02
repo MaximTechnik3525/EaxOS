@@ -940,6 +940,12 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                             draw_cursor(pos_x, pos_y);
                             cpu_win();
                         }
+                        else if (pos_x >= ctx_x && pos_x <= ctx_x + 120 && pos_y >= ctx_y + 76 && pos_y <= ctx_y + 100) {
+                            ctx_opened = 0;
+                            if (night_light == 0) { night_light = 1; }
+                            else { night_light = 0; }
+                            draw_window();
+                        }
                         else {
                             ctx_opened = 0;
                             draw_window();
@@ -1062,7 +1068,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         exp_select = 0;
                     }
             }
-            else {
+            else { //KEYBOARD CLICKS
                 unsigned char scan_code = byte_in;
                 if (scan_code == 0xE0) {
                     exit_key = 1;
@@ -1075,6 +1081,8 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         if (menuOpened == 0) {
                             menuOpened = 1;
                             draw_menu();
+                            draw_cursor(pos_x, pos_y);
+                            prev_cursor();
                         }
                         else {
                             menuOpened = 0;
@@ -1092,7 +1100,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                     no_sound();
                     was_click = 0;
                 }
-                if (scan_code < 0x80 && w_mode == 0 && drag != 2) { // KEYBOARD CLICKS
+                if (scan_code < 0x80 && w_mode == 0 && drag != 2) {
                     last_activity_ms = pit_ticks_ms;
                     char ascii_char = scan_code_to_ascii(scan_code);
                     if (ascii_char == '1' && power_opened == 1) {
@@ -2860,6 +2868,7 @@ void draw_ctx() {
     str_shadow("Refresh desktop", ctx_x + 8, ctx_y + 26, 0xFFFF);
     str_shadow("Next theme", ctx_x + 8, ctx_y + 44, 0xFFFF);
     str_shadow("Properties", ctx_x + 8, ctx_y + 62, 0xFFFF);
+    str_shadow("Night light", ctx_x + 8, ctx_y + 82, 0xFFFF);
 }
 
 void render_win() {
@@ -3282,11 +3291,10 @@ void disk_marker() {
             }
         }
     }
+    update_screen();
 }
 void write(char* msg, int sector) {
-    if (disk_exists == 0) {
-        return;
-    }
+    if (disk_exists == 0) { return; }
     unsigned short write_buffer[256] = {0};
     char* msg_ptr = (char*)write_buffer;
     int msg_id = 0;
@@ -3297,17 +3305,13 @@ void write(char* msg, int sector) {
     msg_ptr[msg_id] = '\0';
     ata_write_sector(sector, write_buffer);
     busy = 1;
-    disk_marker();
-    update_screen();
-    sleep(10);
+    if (drag != 2) { disk_marker(); }
+    sleep(5);
     busy = 0;
-    disk_marker();
-    update_screen();
+    if (drag != 2) { disk_marker(); }
 }
 void read(int sector, char* output) {
-    if (disk_exists == 0) {
-        return;
-    }
+    if (disk_exists == 0) { return; }
     unsigned short read_buffer[256] = {0};
     ata_read_sector(sector, read_buffer);
     char* disk_ptr = (char*)read_buffer;
@@ -3318,12 +3322,10 @@ void read(int sector, char* output) {
     }
     output[i] = '\0';
     busy = 1;
-    if (drag != 2) disk_marker();
-    update_screen();
-    sleep(10);
+    if (drag != 2) { disk_marker(); }
+    sleep(5);
     busy = 0;
-    if (drag != 2) disk_marker();
-    update_screen();
+    if (drag != 2) { disk_marker(); }
 }
 int enter_counter = 0;
 int symbols_counter = 0;
@@ -4253,19 +4255,18 @@ void disk_scanner() {
                     gfx_memory[y * x_render + x] = block_col;
                 }
             }
-            // if (i % 16 == 0) {
-            //     if (sb16_ready == 1) {
-            //         unsigned int f = 600 + (i * 3);
-            //         sb16play(f, f * 2, 120);
-            //         sleep(120);
-            //     }
-            //     else {
-            //         play_sound(600 + (i * 3));
-            //         sleep(8);
-            //         no_sound();
-            //     }
-            //     update_screen();
-            // }
+            if (i % 16 == 0) {
+                if (sb16_ready == 1) {
+                    unsigned int f = 600 + (i * 3);
+                    sb16play(f, f * 2, 120);
+                }
+                else {
+                    play_sound(600 + (i * 3));
+                    sleep(8);
+                    no_sound();
+                }
+                update_screen();
+            }
         }
 
         char cycles_str[16], good_str[16], slow_str[16], bad_str[16];
