@@ -648,6 +648,9 @@ static int exit_key = 0;
 int ctx_opened = 0;
 int ctx_x = 0;
 int ctx_y = 0;
+int pass_opened = 0;
+int k_opened = 0;
+int calc_opened = 0;
 void draw_ctx();
 unsigned int last_activity_ms = 0;
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);
@@ -862,20 +865,43 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                             draw_window();
                         }
                     }
-                    if (click == 1 && menuOpened == 0 && delta_x == 0 && delta_y == 0 && ctx_opened == 0) { // MOUSE CLICKS
+                    if (click == 1 && menuOpened == 0 && delta_x == 0 && delta_y == 0 && ctx_opened == 0 && drag == 0) { // MOUSE CLICKS
                         if (pos_x <= 25 && pos_y >= 695 && drag == 0)  {
                             menuOpened = 1;
                             draw_menu();
                         }
                     }
                     else if (click == 1 && drag == 1) {
-                        if (scan_opened == 0 && click == 1 && is_drag != 1 && pos_x >= win2_x && pos_x <= (win2_x + win2_w) && pos_y >= win2_y && pos_y <= (win2_y + 15)) {
+                        if (notepad_opened == 0 && pong_opened == 0 && cube_opened == 0 && net_opened == 0 && pass_opened == 0 && k_opened == 0 && calc_opened == 0 && pos_x >= (win2_x + win2_w - 30) && pos_x <= (win2_x + win2_w - 5) && pos_y >= win2_y && pos_y <= (win2_y + 12)) {
+                            win2_x = 160; win2_y = 177;
+                            drag = 0;
+                            help_opened = 0;
+                            explorer_opened = 0;
+                            power_opened = 0;
+                            menuOpened = 0;
+                            panel_opened = 0;
+                            pong_opened = 0;
+                            notepad_opened = 0;
+                            info_opened = 0;
+                            open1 = 0;
+                            open2 = 0;
+                            open3 = 0;
+                            app_opened = 0;
+                            was_ee = 0;
+                            synth_opened = 0;
+                            scan_opened = 0;
+                            pass_opened = 0;
+                            k_opened = 0;
+                            calc_opened = 0;
+                            draw_window();
+                        }
+                        else if (scan_opened == 0 && click == 1 && is_drag != 1 && pos_x >= win2_x && pos_x <= (win2_x + win2_w) && pos_y >= win2_y && pos_y <= (win2_y + 15)) {
                             is_drag = 1;
                             prev_cursor();
                             draw_window();
                             update_screen();
                         }
-                        if (is_drag == 1) {
+                        else if (is_drag == 1) {
                             prev_cursor();
                             is_moving = 1;
                             unsigned short top_bg = get_bg_color(win2_y);
@@ -1155,6 +1181,9 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         was_ee = 0;
                         synth_opened = 0;
                         scan_opened = 0;
+                        pass_opened = 0;
+                        k_opened = 0;
+                        calc_opened = 0;
                         draw_window();
                     }
                     if (ascii_char == '=' && panel_opened == 1 && shift == 1 && is_moving == 0 && theme < 25) {
@@ -2142,6 +2171,7 @@ void os_start(unsigned long multiboot_info_address, unsigned long magic) {
 
 void kaleidoscope() {
     drag = 1;
+    k_opened = 1;
     render_win();
     int cx = win2_x + win2_w / 2;
     int cy = win2_y + (win2_h + 15) / 2;
@@ -2225,6 +2255,7 @@ void kaleidoscope() {
                     if (ch == 'E') {
                         shift = 0;
                         drag = 0;
+                        k_opened = 0;
                         draw_window();
                         return;
                     }
@@ -2933,6 +2964,33 @@ void render_win() {
 				}
 			}
 		}
+        for (int y = win2_y; y < end_y; y++) {
+			for (int x = win2_x; x < end_x; x++) {
+                if (x >= end_x - 30 && x <= end_x - 5) {
+                    if (y <= win2_y + 12) {
+                        if ((((x + y) & 1) == 0) && notepad_opened == 0 && pong_opened == 0 && cube_opened == 0 && net_opened == 0 && pass_opened == 0 && k_opened == 0 && calc_opened == 0) {
+                            if (x == end_x - 30 || y == win2_y || x == end_x - 5 || y == win2_y + 12) {
+                                gfx_memory[y * x_render + x] = 0x5000;
+                            }
+                            else if (y < win2_y + 4) {
+                                gfx_memory[y * x_render + x] = 0xFB2C;
+                            }
+                            else if (y < win2_y + 8) {
+                                gfx_memory[y * x_render + x] = 0xD800;
+                            }
+                            else {
+                                gfx_memory[y * x_render + x] = 0x9000;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (notepad_opened == 0 && pong_opened == 0 && cube_opened == 0 && net_opened == 0 && pass_opened == 0 && k_opened == 0 && calc_opened == 0) {
+            print_string("x", end_x - 19, win2_y + 2, 0x0000);
+            print_string("x", end_x - 18, win2_y + 3, 0x0000);
+            print_string("x", end_x - 20, win2_y + 1, 0xFFFF);
+        }
 		if (help_opened == 1) {
             glass_card(win2_x + 1, win2_y + 475, end_x - 1, end_y - 1);
             glass_card(win2_x + 16, win2_y + 24, win2_x + win2_w - 16, win2_y + 188);
@@ -3600,6 +3658,7 @@ void draw_calc(char* expr, char* res) {
 }
 void calc() {
     drag = 1;
+    calc_opened = 1;
     char expr[32] = {0};
     char res[32] = "0";
     int idx = 0;
@@ -3625,6 +3684,7 @@ void calc() {
                 char ch = scan_code_to_ascii(sc);
                 if (ch == 'E') {
                     drag = 0;
+                    calc_opened = 0;
                     draw_window();
                     break;
                 }
@@ -5586,6 +5646,7 @@ void pass_visual() {
 void pass() {
     w_mode = 1;
     drag = 1;
+    pass_opened = 1;
     pass_visual();
     while (1) {
             unsigned char status = inb(0x64);
@@ -5682,6 +5743,7 @@ void pass() {
                             write(ftext2, 5012);
                             w_mode = 0;
                             drag = 0;
+                            pass_opened = 0;
                             draw_window();
                             break;
                         }
@@ -5689,6 +5751,7 @@ void pass() {
                     else if (ascii_char != 0 && ascii_char == 'E') {
                         w_mode = 0;
                         drag = 0;
+                        pass_opened = 0;
                         draw_window();
                         break;
                     }
