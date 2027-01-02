@@ -645,6 +645,10 @@ int init_hda();
 extern int hda_ready;
 void hda_tick();
 static int exit_key = 0;
+int ctx_opened = 0;
+int ctx_x = 0;
+int ctx_y = 0;
+void draw_ctx();
 unsigned int last_activity_ms = 0;
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);
 void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate);
@@ -803,6 +807,20 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                 if (packet[0] & 0x10) { delta_x |= 0xFFFFFF00; }
                 if (packet[0] & 0x20) { delta_y |= 0xFFFFFF00; }
                 int click = packet[0] & 0x01;
+                int rclick = (packet[0] & 0x02) ? 1 : 0;
+                static int prev_rclick = 0;
+                if (rclick == 1 && prev_rclick == 0 && drag == 0 && menuOpened == 0 && pos_y < 695) {
+                    if (ctx_opened == 1) {
+                        draw_window();
+                    }
+                    ctx_x = pos_x;
+                    ctx_y = pos_y;
+                    ctx_opened = 1;
+                    prev_cursor();
+                    draw_ctx();
+                    draw_cursor(pos_x, pos_y);
+                }
+                prev_rclick = rclick;
                 if (delta_x != 0 || delta_y != 0) {
                         if (tail != 1) {
                             prev_cursor();
@@ -826,7 +844,7 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         if (pos_y < 0) { pos_y = 0; }
                         draw_cursor(pos_x, pos_y);
                     }
-                    if (click == 0 && menuOpened == 0 && show_box == 0 && pos_x <= 25 && pos_y >= 695 && drag == 0) {
+                    if (click == 0 && menuOpened == 0 && show_box == 0 && pos_x <= 25 && pos_y >= 695 && drag == 0 && ctx_opened == 0) {
                         show_box = 1;
                         for (int y = 670; y < 690; y++) {
                             for (int x = 20; x < 70; x++) {
@@ -838,13 +856,13 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         print_string("Menu", 33, 677, 0x0000);
                         print_string("Menu", 32, 676, 0xFFFF);
                     }
-                    else if (pos_x > 25 || pos_y < 695 && drag == 0 || click == 1) {
+                    else if (pos_x > 25 || pos_y < 695 && drag == 0 || click == 1 && ctx_opened == 0) {
                         if (show_box == 1) {
                             show_box = 0;
                             draw_window();
                         }
                     }
-                    if (click == 1 && menuOpened == 0 && delta_x == 0 && delta_y == 0) { // MOUSE CLICKS
+                    if (click == 1 && menuOpened == 0 && delta_x == 0 && delta_y == 0 && ctx_opened == 0) { // MOUSE CLICKS
                         if (pos_x <= 25 && pos_y >= 695 && drag == 0)  {
                             menuOpened = 1;
                             draw_menu();
@@ -899,7 +917,35 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         if (drag == 1) { draw_cursor(pos_x, pos_y); }
                         update_screen();
                     }
-                    else if (click == 1 && delta_x == 0 && delta_y == 0 && is_moving == 0) {
+                    else if (click == 1 && ctx_opened == 1 && menuOpened == 0) {
+                        if (pos_x >= ctx_x && pos_x <= ctx_x + 120 && pos_y >= ctx_y + 22 && pos_y < ctx_y + 40) {
+                            ctx_opened = 0;
+                            drag = 0;
+                            draw_window();
+                            update_screen();
+                        }
+                        else if (pos_x >= ctx_x && pos_x <= ctx_x + 120 && pos_y >= ctx_y + 40 && pos_y < ctx_y + 58) {
+                            ctx_opened = 0;
+                            theme = (theme < 25) ? (theme + 1) : 1;
+                            char thstr[16];
+                            int_str(theme, thstr);
+                            write(thstr, 5015);
+                            draw_window();
+                        }
+                        else if (pos_x >= ctx_x && pos_x <= ctx_x + 120 && pos_y >= ctx_y + 58 && pos_y <= ctx_y + 82) {
+                            ctx_opened = 0;
+                            draw_window();
+                            prev_cursor();
+                            pos_x = 0; pos_y = 0;
+                            draw_cursor(pos_x, pos_y);
+                            cpu_win();
+                        }
+                        else {
+                            ctx_opened = 0;
+                            draw_window();
+                        }
+                    }
+                    else if (click == 1 && delta_x == 0 && delta_y == 0 && is_moving == 0 && ctx_opened == 0) {
                         if ((pos_x >= 350 && pos_y <= 695) || (pos_x < 350 && pos_y <= 330)) {
                             menuOpened = 0;
                             click = 0;
@@ -2803,6 +2849,17 @@ void glass_card(int x1, int y1, int x2, int y2) {
 void str_shadow(char* str, int x, int y, unsigned short col) {
     print_string(str, x + 1, y + 1, 0x0000);
     print_string(str, x, y, col);
+}
+
+void draw_ctx() {
+    int cw = 115; int ch = 112;
+    if (ctx_x + cw > 1278) { ctx_x = 1278 - cw; }
+    if (ctx_y + ch > 693) { ctx_y = 693 - ch; }
+    glass_card(ctx_x, ctx_y, ctx_x + cw, ctx_y + ch);
+    str_shadow("Actions", ctx_x + 8, ctx_y + 6, 0xFFFF);
+    str_shadow("Refresh desktop", ctx_x + 8, ctx_y + 26, 0xFFFF);
+    str_shadow("Next theme", ctx_x + 8, ctx_y + 44, 0xFFFF);
+    str_shadow("Properties", ctx_x + 8, ctx_y + 62, 0xFFFF);
 }
 
 void render_win() {
