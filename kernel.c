@@ -2920,10 +2920,12 @@ void render_win() {
 			str_shadow("Help center", win2_x + 7, win2_y + 5, 0xFFFF);
             str_shadow("Navigation and window management", win2_x + 28, win2_y + 30, 0xFFFF);
 			str_shadow("[Mouse] - Move the cursor.", win2_x + 28, win2_y + 54, 0xFFFF);
-            str_shadow("[LMB] - Cursor click.", win2_x + 28, win2_y + 74, 0xFFFF);
-			str_shadow("[ESC] - Close the active window and redraw the desktop.", win2_x + 28, win2_y + 94, 0xFFFF);
-            str_shadow("Hold [LMB] on a window's title to move it.", win2_x + 28, win2_y + 114, 0xFFFF);
-			str_shadow("Shift + [L] - Lock the current session (requires password).", win2_x + 28, win2_y + 134, 0xFFFF);
+            str_shadow("[LMB] - Left cursor click.", win2_x + 28, win2_y + 74, 0xFFFF);
+            str_shadow("[RMB] - Right cursor click.", win2_x + 28, win2_y + 94, 0xFFFF);
+			str_shadow("[ESC] - Close the active window and redraw the desktop.", win2_x + 28, win2_y + 114, 0xFFFF);
+            str_shadow("Hold [LMB] on a window's title to move it.", win2_x + 28, win2_y + 134, 0xFFFF);
+			str_shadow("Shift + [L] - Lock the current session (requires password).", win2_x + 28, win2_y + 154, 0xFFFF);
+            str_shadow("[MenuKey] - Open or close the application menu.", win2_x + 28, win2_y + 174, 0xFFFF);
             str_shadow("Application shortcuts", win2_x + 27, win2_y + 206, 0xFFFF);
             str_shadow("File explorer: [1-0]-Open, Shift+[1-0]-Delete, Ctrl+[1-0]-Copy, Shift+[F]-Format.", win2_x + 28, win2_y + 232, 0xFFFF);
             str_shadow("Notepad: [F1]-Save & run, [F2]-Save & exit, [F3]-Preview, [F4]-Insert #app#.", win2_x + 28, win2_y + 254, 0xFFFF);
