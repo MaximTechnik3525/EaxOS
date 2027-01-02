@@ -126,6 +126,13 @@ extern volatile unsigned int aq_tail;
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate) {
     if (sb16_ready == 0 || length == 0 || length > 30720) { return; }
     if (rate == 0) { rate = 11025; }
+    if (hda_ready == 1) {
+        for (unsigned int i = 0; i < length; i++) {
+            audio_buffer[2048 + i] = src[i];
+        }
+        hda_hw_play(rate, length);
+        return;
+    }
     if (smp_ap_running == 1) {
         if ((aq_head - aq_tail) >= AUDIO_QUEUE_SIZE) { return; }
         unsigned int idx = aq_head % AUDIO_QUEUE_SIZE;
@@ -146,6 +153,10 @@ void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned in
 }
 void play(unsigned int sample, unsigned int length) {
     if (sb16_ready == 0 || length == 0 || length > 30720) {
+        return;
+    }
+    if (hda_ready == 1) {
+        hda_hw_play(sample, length);
         return;
     }
     if (smp_ap_running == 1) {

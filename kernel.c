@@ -644,6 +644,7 @@ int get_cpu_temp();
 int init_hda();
 extern int hda_ready;
 void hda_tick();
+static int exit_key = 0;
 unsigned int last_activity_ms = 0;
 void sb16_enqueue_pcm(const unsigned char* src, unsigned int length, unsigned int rate);
 void api_play_pcm(unsigned char* data, unsigned int len, unsigned int rate);
@@ -899,6 +900,11 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
                         update_screen();
                     }
                     else if (click == 1 && delta_x == 0 && delta_y == 0 && is_moving == 0) {
+                        if ((pos_x >= 350 && pos_y <= 695) || (pos_x < 350 && pos_y <= 330)) {
+                            menuOpened = 0;
+                            click = 0;
+                            draw_window();
+                        }
                         if (pos_x <= 25 && pos_y >= 695 && menuOpened == 1)  {
                             menuOpened = 0;
                             draw_window();
@@ -1012,6 +1018,26 @@ void kmain(unsigned long multiboot_info_address, unsigned long magic) {
             }
             else {
                 unsigned char scan_code = byte_in;
+                if (scan_code == 0xE0) {
+                    exit_key = 1;
+                    status = inb(0x64);
+                    continue;
+                }
+                if (exit_key == 1) {
+                    exit_key = 0;
+                    if (scan_code == 0x5B && w_mode == 0 && drag == 0) {
+                        if (menuOpened == 0) {
+                            menuOpened = 1;
+                            draw_menu();
+                        }
+                        else {
+                            menuOpened = 0;
+                            draw_window();
+                        }
+                    }
+                    status = inb(0x64);
+                    continue;
+                }
                 if (scan_code == 0x2A || scan_code == 0x36) { shift = 1; }
                 else if (scan_code == 0xAA || scan_code == 0xB6) { shift = 0; }
                 if (scan_code == 0x1D) { ctrl = 1; }
@@ -2899,9 +2925,9 @@ void render_win() {
             str_shadow(vw_s, win2_x + 425, win2_y + 114, 0x07FF);
             str_shadow("x", win2_x + 455, win2_y + 114, 0xFFFF);
             str_shadow(vh_s, win2_x + 465, win2_y + 114, 0x07FF);
-            str_shadow("bpp:", win2_x + 500, win2_y + 114, 0xFFFF);
+            str_shadow("BPP:", win2_x + 500, win2_y + 114, 0xFFFF);
             str_shadow(vb_s, win2_x + 530, win2_y + 114, 0x07E0);
-            str_shadow("pitch:", win2_x + 555, win2_y + 114, 0xFFFF);
+            str_shadow("Pitch:", win2_x + 555, win2_y + 114, 0xFFFF);
             str_shadow(vp_s, win2_x + 595, win2_y + 114, 0xFFE0);
 			str_shadow(cpu_name, win2_x + 88, win2_y + 54, 0xFF9E);
 			str_shadow("Total RAM (MB):", win2_x + 28, win2_y + 74, 0xFFFF);
@@ -2922,7 +2948,7 @@ void render_win() {
 			else {
 				str_shadow("Disk for read and write not found!", win2_x + 64, win2_y + 134, 0xF800);
 			}
-			str_shadow("OS: EaxOS 4.4 build 270153", win2_x + 28, win2_y + 154, 0xFFFF);
+			str_shadow("OS: EaxOS 4.4 build 281409", win2_x + 28, win2_y + 154, 0xFFFF);
 			int up_m = uptime_sec / 60;
 			int up_s = uptime_sec % 60;
 			char up_m_str[10];

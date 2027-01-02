@@ -4,20 +4,20 @@ void map_mmio_region(unsigned int phys_addr);
 void serial_print(char* str);
 void sleep(unsigned int ms);
 extern unsigned char audio_buffer[32768];
-extern volatile unsigned int pit_ticks_ms;
-static unsigned int hda_stop_ms = 0;
-static unsigned int hda_sd = 0;
-static volatile int hda_lock = 0;
 int hda_ready = 0;
 static volatile unsigned char* hda_mmio = 0;
+static unsigned int hda_sd = 0;
 typedef struct {
     unsigned long long addr;
     unsigned int len;
     unsigned int ioc;
 } __attribute__((packed)) hda_bdl_t;
 static hda_bdl_t hda_bdl[2] __attribute__((aligned(128)));
-static short hda_buf[131072] __attribute__((aligned(128)));
-static short hda_zero[1024] __attribute__((aligned(128)));
+#define HDA_RING_FRAMES 131072
+#define HDA_RING_BYTES (HDA_RING_FRAMES * 4)
+extern volatile unsigned int pit_ticks_ms;
+static unsigned int hda_clear_ms = 0;
+static short hda_ring[HDA_RING_FRAMES * 2] __attribute__((aligned(128)));
 static inline unsigned int hda_r32(unsigned int r) { return *(volatile unsigned int*)(hda_mmio + r); }
 static inline void hda_w32(unsigned int r, unsigned int v) { *(volatile unsigned int*)(hda_mmio + r) = v; }
 static inline unsigned short hda_r16(unsigned int r) { return *(volatile unsigned short*)(hda_mmio + r); }
@@ -44,16 +44,13 @@ static unsigned int hda_verb(unsigned int cad, unsigned int nid, unsigned int v)
     return 0xFFFFFFFF;
 }
 void hda_tick() {
-    if (hda_ready == 1 && hda_stop_ms != 0 && pit_ticks_ms >= hda_stop_ms) {
-        if (__sync_lock_test_and_set(&hda_lock, 1)) { return; }
-        if (hda_stop_ms != 0 && pit_ticks_ms >= hda_stop_ms) {
-            hda_w8(hda_sd + 0x00, 0x00);
-            int t = 10000;
-            while ((hda_r8(hda_sd + 0x00) & 2) && t--) { __asm__ __volatile__("pause"); }
-            hda_w8(hda_sd + 0x03, 0x1C);
-            hda_stop_ms = 0;
+    if (hda_ready == 1 && hda_clear_ms != 0 && pit_ticks_ms >= hda_clear_ms) {
+        hda_clear_ms = 0;
+        for (unsigned int i = 0; i < HDA_RING_FRAMES * 2; i++) { hda_ring[i] = 0; }
+        for (unsigned int off = 0; off < HDA_RING_BYTES; off += 64) {
+            __asm__ __volatile__("clflush (%0)" :: "r"((unsigned char*)hda_ring + off) : "memory");
         }
-        __sync_lock_release(&hda_lock);
+        __asm__ __volatile__("mfence" ::: "memory");
     }
 }
 static void hda_codec(unsigned int cad) {
@@ -65,8 +62,6 @@ static void hda_codec(unsigned int cad) {
         if ((hda_verb(cad, afg, 0xF0005) & 0xFF) != 1) { continue; }
         hda_verb(cad, afg, 0x7FF00);
         sleep(20);
-        hda_verb(cad, afg, 0x70500);
-        sleep(10);
         hda_verb(cad, afg, 0x70500);
         sleep(10);
         unsigned int wi = hda_verb(cad, afg, 0xF0004);
@@ -98,6 +93,35 @@ static void hda_codec(unsigned int cad) {
         return;
     }
 }
+static void hda_start_ring() {
+    for (unsigned int i = 0; i < HDA_RING_FRAMES * 2; i++) { hda_ring[i] = 0; }
+    unsigned int half_bytes = HDA_RING_BYTES / 2;
+    hda_bdl[0].addr = (unsigned long long)(unsigned int)hda_ring;
+    hda_bdl[0].len = half_bytes;
+    hda_bdl[0].ioc = 0;
+    hda_bdl[1].addr = (unsigned long long)((unsigned int)hda_ring + half_bytes);
+    hda_bdl[1].len = half_bytes;
+    hda_bdl[1].ioc = 0;
+    hda_sd = 0x80 + (((hda_r16(0x00) >> 8) & 0x0F) * 0x20);
+    hda_w8(hda_sd + 0x00, 0x00);
+    int t = 10000;
+    while ((hda_r8(hda_sd + 0x00) & 2) && t--) { __asm__ __volatile__("pause"); }
+    hda_w8(hda_sd + 0x00, 0x01);
+    t = 10000;
+    while (((hda_r8(hda_sd + 0x00) & 1) == 0) && t--) { __asm__ __volatile__("pause"); }
+    hda_w8(hda_sd + 0x00, 0x00);
+    t = 10000;
+    while ((hda_r8(hda_sd + 0x00) & 1) && t--) { __asm__ __volatile__("pause"); }
+    hda_w8(hda_sd + 0x03, 0x1C);
+    hda_w32(hda_sd + 0x08, HDA_RING_BYTES);
+    hda_w16(hda_sd + 0x0C, 1);
+    hda_w16(hda_sd + 0x12, 0x0011);
+    hda_w32(hda_sd + 0x18, (unsigned int)hda_bdl);
+    hda_w32(hda_sd + 0x1C, 0);
+    hda_w8(hda_sd + 0x02, 0x10);
+    __asm__ __volatile__("pause");
+    hda_w8(hda_sd + 0x00, 0x02);
+}
 static int hda_try_dev(int b, int s, int f) {
     unsigned int bar0 = pci_read_config(b, s, f, 0x10);
     unsigned int bar1 = pci_read_config(b, s, f, 0x14);
@@ -120,6 +144,7 @@ static int hda_try_dev(int b, int s, int f) {
     for (unsigned int c = 0; c < 15; c++) {
         if (st & (1 << c)) {
             hda_codec(c);
+            hda_start_ring();
             hda_ready = 1;
             serial_print("\nIntel HDA initialized!\n");
             return 1;
@@ -150,48 +175,30 @@ int init_hda() {
 void hda_hw_play(unsigned int rate, unsigned int len) {
     if (hda_ready == 0 || len == 0 || len > 30720) { return; }
     if (rate == 0) { rate = 11025; }
-    while (__sync_lock_test_and_set(&hda_lock, 1)) { __asm__ __volatile__("pause"); }
-    unsigned int sd = 0x80 + (((hda_r16(0x00) >> 8) & 0x0F) * 0x20);
-    hda_w8(sd, 0);
-    int t = 10000;
-    while ((hda_r8(sd) & 2) && t--) { __asm__ __volatile__("pause"); }
+    unsigned int lpib = hda_r32(hda_sd + 0x04);
+    unsigned int cur_frame = (lpib / 4) & (HDA_RING_FRAMES - 1);
+    unsigned int start_frame = (cur_frame + 480) & (HDA_RING_FRAMES - 1);
     unsigned int frames = (len * 48000) / rate;
-    if (frames > 65530) { frames = 65530; }
+    if (frames > HDA_RING_FRAMES - 2048) { frames = HDA_RING_FRAMES - 2048; }
     if (frames < 16) { frames = 16; }
     unsigned char* src = audio_buffer + 2048;
     for (unsigned int i = 0; i < frames; i++) {
         unsigned int idx = (i * rate) / 48000;
         if (idx >= len) { idx = len - 1; }
         short s16 = (short)(((int)src[idx] - 128) << 7);
-        hda_buf[i * 2] = s16;
-        hda_buf[i * 2 + 1] = s16;
+        unsigned int f_idx = (start_frame + i) & (HDA_RING_FRAMES - 1);
+        hda_ring[f_idx * 2] = s16;
+        hda_ring[f_idx * 2 + 1] = s16;
     }
-    unsigned int blen = frames * 4;
-    hda_bdl[0].addr = (unsigned long long)(unsigned int)hda_buf;
-    hda_bdl[0].len = blen;
-    hda_bdl[0].ioc = 0;
-    hda_bdl[1].addr = (unsigned long long)(unsigned int)hda_zero;
-    hda_bdl[1].len = 2048;
-    hda_bdl[1].ioc = 0;
-    hda_w8(sd + 0x03, 0x1C);
-    hda_w32(sd + 0x18, 0);
-    hda_w32(sd + 0x1C, 0);
-    hda_w8(sd, 1);
-    t = 10000;
-    while (((hda_r8(sd) & 1) == 0) && t--) { __asm__ __volatile__("pause"); }
-    hda_w8(sd, 0);
-    t = 10000;
-    while ((hda_r8(sd) & 1) && t--) { __asm__ __volatile__("pause"); }
-    hda_w8(sd + 0x03, 0x1C);
-    hda_w32(sd + 0x08, blen + 2048);
-    hda_w16(sd + 0x0C, 1);
-    hda_w16(sd + 0x12, 0x0011);
-    hda_w32(sd + 0x18, (unsigned int)hda_bdl);
-    hda_w32(sd + 0x1C, 0);
-    hda_w8(sd + 0x02, 0x10);
-    __asm__ __volatile__("pause");
-    hda_w8(sd + 0x00, 0x02);
-    hda_sd = sd;
-    hda_stop_ms = pit_ticks_ms + (len * 1000) / rate + 15;
-    __sync_lock_release(&hda_lock);
+    unsigned int clear_cnt = HDA_RING_FRAMES - frames - 480;
+    for (unsigned int i = 0; i < clear_cnt; i++) {
+        unsigned int f_idx = (start_frame + frames + i) & (HDA_RING_FRAMES - 1);
+        hda_ring[f_idx * 2] = 0;
+        hda_ring[f_idx * 2 + 1] = 0;
+    }
+    for (unsigned int off = 0; off < HDA_RING_BYTES; off += 64) {
+        __asm__ __volatile__("clflush (%0)" :: "r"((unsigned char*)hda_ring + off) : "memory");
+    }
+    __asm__ __volatile__("mfence" ::: "memory");
+    hda_clear_ms = pit_ticks_ms + (len * 1000) / rate + 40;
 }
